@@ -90,7 +90,7 @@ export function CounterSelectPage({ onCounterSelected }: CounterSelectPageProps)
         <img
           src="/logo/tonde-logo.png"
           alt={t("app.name")}
-          className="w-20 h-20 rounded-2xl mx-auto mb-4 shadow-[0_0_40px_rgba(108,71,255,0.3)]"
+          className="w-20 h-20 mx-auto mb-4"
         />
         <div className="flex items-center justify-center gap-2 mb-1">
           <Monitor size={20} className="text-violet" />

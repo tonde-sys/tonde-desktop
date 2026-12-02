@@ -39,7 +39,7 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
           <img
             src="/logo/tonde-logo.png"
             alt={t("app.name")}
-            className="w-8 h-8 rounded-lg"
+            className="w-8 h-8"
           />
           <span className="font-mono font-bold text-violet text-lg tracking-widest">
             TONDE
