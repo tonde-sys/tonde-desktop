@@ -1615,3 +1615,47 @@ export const apiService = {
     );
   },
 };
+
+// ---- Retours clients ----
+//
+// Les retours vivaient uniquement dans une boîte e-mail : si le SMTP était mal
+// configuré au moment de l'envoi, le message restait en base sans que personne
+// ne le voie. Ces deux appels donnent une file de traitement consultable.
+
+export type FeedbackStatus = "received" | "read" | "resolved";
+
+export interface ClientFeedback {
+  id: string;
+  category: "review" | "bug" | "suggestion";
+  rating: number | null;
+  message: string;
+  status: FeedbackStatus;
+  created_at: string;
+  app_version: string | null;
+  client_name: string | null;
+  client_phone: string | null;
+}
+
+export interface ClientFeedbackPage {
+  items: ClientFeedback[];
+  total: number;
+  counts: Record<FeedbackStatus, number>;
+}
+
+/** File de traitement des retours, éventuellement filtrée par statut. */
+export async function fetchClientFeedback(
+  status?: FeedbackStatus
+): Promise<ClientFeedbackPage> {
+  const query = status
+    ? `?status=${status}&page_size=50`
+    : "?page_size=50";
+  return httpClient.get<ClientFeedbackPage>(`/feedback${query}`);
+}
+
+/** Fait avancer un retour dans la file (lu, traité). */
+export async function setClientFeedbackStatus(
+  id: string,
+  status: FeedbackStatus
+): Promise<void> {
+  await httpClient.patch(`/feedback/${id}`, { status });
+}

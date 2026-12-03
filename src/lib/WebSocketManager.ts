@@ -35,6 +35,7 @@ class WebSocketManager {
   private pingInterval: ReturnType<typeof setInterval> | null = null;
   private refreshPromise: Promise<void> | null = null;
   private refreshAgain = false;
+  private trailingRefresh: ReturnType<typeof setTimeout> | null = null;
 
   // ---- Public API ----
 
@@ -180,6 +181,15 @@ class WebSocketManager {
       }
       case "COUNTER_QUEUE_CHANGED":
         void this._refreshQueues();
+        // Filet de sécurité : un événement peut décrire un changement dont
+        // l'écriture n'est pas encore visible (file Redis mise à jour juste
+        // après la transaction SQL). Une seconde lecture, légèrement différée,
+        // rattrape cet état sans faire attendre l'agent.
+        if (this.trailingRefresh) clearTimeout(this.trailingRefresh);
+        this.trailingRefresh = setTimeout(() => {
+          this.trailingRefresh = null;
+          void this._refreshQueues();
+        }, 900);
         break;
       case "COUNTER_STATUS": {
         const p = event.payload as CounterStatusPayload;
@@ -254,6 +264,8 @@ class WebSocketManager {
   private _clearTimers(): void {
     if (this.retryTimeout) clearTimeout(this.retryTimeout);
     this.retryTimeout = null;
+    if (this.trailingRefresh) clearTimeout(this.trailingRefresh);
+    this.trailingRefresh = null;
     this._stopPing();
   }
 }

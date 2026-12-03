@@ -3,11 +3,13 @@
 // En-tête guichet : nom, statut, stats du jour, agent
 // ============================================================
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { useCounterStore } from "../../store/counterStore";
 import { useAppStore } from "../../store/app.store";
-import { Pause, Play, Power, QrCode, User } from "lucide-react";
+import { MessageSquare, Pause, Play, Power, QrCode, User } from "lucide-react";
+import { FeedbackPanel } from "../feedback/FeedbackPanel";
 
 interface CounterHeaderProps {
   onPause: () => void;
@@ -25,6 +27,9 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
   const user = useAuthStore((s) => s.user);
   const myCounter = useCounterStore((s) => s.myCounter);
   const openLookupModal = useAppStore((s) => s.openLookupModal);
+  // Les retours clients sont une file de traitement, pas un écran du guichet :
+  // un panneau superposé évite de quitter la file en cours pour les consulter.
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const statusClass = myCounter ? STATUS_CLASSES[myCounter.status] : "text-text-muted";
   const statusLabel = myCounter
@@ -78,6 +83,15 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
           <span className="kbd">F</span>
         </button>
 
+        <button
+          onClick={() => setFeedbackOpen(true)}
+          className="btn-ghost text-sm flex items-center gap-1.5"
+          title="Retours clients"
+        >
+          <MessageSquare size={14} />
+          <span className="hidden md:inline">Retours</span>
+        </button>
+
         {myCounter && myCounter.status !== "CLOSED" && (
           <button
             onClick={onPause}
@@ -111,6 +125,10 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
           <span className="hidden md:inline">{t("auth.logout")}</span>
         </button>
       </div>
+
+      {feedbackOpen && (
+        <FeedbackPanel onClose={() => setFeedbackOpen(false)} />
+      )}
     </header>
   );
 }
