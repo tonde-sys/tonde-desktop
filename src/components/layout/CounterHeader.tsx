@@ -25,6 +25,10 @@ const STATUS_CLASSES: Record<string, string> = {
 export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
+  // Les retours contiennent des données personnelles : seuls les responsables
+  // d'agence/d'organisation peuvent ouvrir cette file depuis le poste.
+  const canManageFeedback =
+    user?.role === "BranchAdmin" || user?.role === "OrgAdmin";
   const myCounter = useCounterStore((s) => s.myCounter);
   const openLookupModal = useAppStore((s) => s.openLookupModal);
   // Les retours clients sont une file de traitement, pas un écran du guichet :
@@ -83,14 +87,16 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
           <span className="kbd">F</span>
         </button>
 
-        <button
-          onClick={() => setFeedbackOpen(true)}
-          className="btn-ghost text-sm flex items-center gap-1.5"
-          title="Retours clients"
-        >
-          <MessageSquare size={14} />
-          <span className="hidden md:inline">Retours</span>
-        </button>
+        {canManageFeedback && (
+          <button
+            onClick={() => setFeedbackOpen(true)}
+            className="btn-ghost text-sm flex items-center gap-1.5"
+            title="Retours clients"
+          >
+            <MessageSquare size={14} />
+            <span className="hidden md:inline">Retours</span>
+          </button>
+        )}
 
         {myCounter && myCounter.status !== "CLOSED" && (
           <button

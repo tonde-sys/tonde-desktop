@@ -1649,7 +1649,9 @@ export async function fetchClientFeedback(
   const query = status
     ? `?status=${status}&page_size=50`
     : "?page_size=50";
-  return httpClient.get<ClientFeedbackPage>(`/feedback${query}`);
+  // Le poste de guichet est un acteur d'organisation, pas l'équipe TONDE :
+  // la vue globale `/feedback` est réservée aux SUPER_ADMIN du backend.
+  return httpClient.get<ClientFeedbackPage>(`/feedback/organization${query}`);
 }
 
 /** Fait avancer un retour dans la file (lu, traité). */
@@ -1657,5 +1659,5 @@ export async function setClientFeedbackStatus(
   id: string,
   status: FeedbackStatus
 ): Promise<void> {
-  await httpClient.patch(`/feedback/${id}`, { status });
+  await httpClient.patch(`/feedback/organization/${id}`, { status });
 }
