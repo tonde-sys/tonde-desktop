@@ -95,6 +95,10 @@ export function FeedbackPanel({ onClose }: FeedbackPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Le bouton Recharger passe par un événement utilisateur : il peut afficher
+  // le spinner immédiatement. Le chargement initial, lui, est un effet : tous
+  // ses setState arrivent après l'await, sinon eslint signale une cascade de
+  // rendus (react-hooks/set-state-in-effect).
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -112,8 +116,27 @@ export function FeedbackPanel({ onClose }: FeedbackPanelProps) {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const page = await fetchClientFeedback();
+        if (cancelled) return;
+        setItems(page.items);
+        setCounts(page.counts);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : "Impossible de charger les retours."
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const visible = useMemo(
     () => (filter === "all" ? items : items.filter((f) => f.status === filter)),
