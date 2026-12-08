@@ -171,5 +171,27 @@
     "errorTitle": "Update failed",
     "errorHint": "Check the workstation connection and try again.",
     "retry": "Retry"
+  },
+  "paper": {
+    "button": "Paper ticket",
+    "title": "Issue a paper ticket",
+    "subtitle": "For clients without a smartphone or network: they join the same queue as mobile tickets.",
+    "service": "Service",
+    "priority": "Requested priority",
+    "priorityStandard": "Standard",
+    "priorityPriority": "Priority (confirmed at the counter)",
+    "issue": "Issue ticket",
+    "issuing": "Issuing…",
+    "print": "Print",
+    "another": "New ticket",
+    "position": "Position {{position}} of {{total}}",
+    "wait": "Estimated wait: ~{{minutes}} min",
+    "claimHint": "The client can scan this QR with the TONDE app to follow their turn on their phone.",
+    "offline": "Cannot issue offline: the number must come from the server to keep the queue order.",
+    "noService": "No service available in this branch.",
+    "error": "Issuing failed: {{message}}",
+    "printTitle": "Your ticket",
+    "printFooter": "Keep this ticket and show it at the counter when called.",
+    "printScan": "Follow your turn: scan this code with the TONDE app."
   }
 }

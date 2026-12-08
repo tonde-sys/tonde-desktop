@@ -171,5 +171,27 @@
     "errorTitle": "Mise à jour impossible",
     "errorHint": "Vérifiez la connexion du poste puis réessayez.",
     "retry": "Réessayer"
+  },
+  "paper": {
+    "button": "Ticket papier",
+    "title": "Émettre un ticket papier",
+    "subtitle": "Pour le client sans smartphone ou sans réseau : il prend sa place dans la même file que les tickets mobiles.",
+    "service": "Service",
+    "priority": "Priorité demandée",
+    "priorityStandard": "Standard",
+    "priorityPriority": "Prioritaire (à confirmer au guichet)",
+    "issue": "Émettre le ticket",
+    "issuing": "Émission…",
+    "print": "Imprimer",
+    "another": "Nouveau ticket",
+    "position": "Position {{position}} sur {{total}}",
+    "wait": "Attente estimée : ~{{minutes}} min",
+    "claimHint": "Le client peut scanner ce QR avec l'application TONDE pour suivre son tour sur son téléphone.",
+    "offline": "Émission impossible hors ligne : le numéro doit venir du serveur pour respecter l'ordre de la file.",
+    "noService": "Aucun service disponible dans cette agence.",
+    "error": "L'émission a échoué : {{message}}",
+    "printTitle": "Votre ticket",
+    "printFooter": "Gardez ce ticket : présentez-le au guichet appelé.",
+    "printScan": "Suivez votre tour : scannez ce code avec l'application TONDE."
   }
 }

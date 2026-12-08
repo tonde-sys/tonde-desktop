@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { useCounterStore } from "../../store/counterStore";
 import { useAppStore } from "../../store/app.store";
-import { MessageSquare, Pause, Play, Power, QrCode, User } from "lucide-react";
+import { MessageSquare, Pause, Play, Power, QrCode, Ticket, User } from "lucide-react";
 import { FeedbackPanel } from "../feedback/FeedbackPanel";
 
 interface CounterHeaderProps {
@@ -31,6 +31,7 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
     user?.role === "BranchAdmin" || user?.role === "OrgAdmin";
   const myCounter = useCounterStore((s) => s.myCounter);
   const openLookupModal = useAppStore((s) => s.openLookupModal);
+  const openPaperModal = useAppStore((s) => s.openPaperModal);
   // Les retours clients sont une file de traitement, pas un écran du guichet :
   // un panneau superposé évite de quitter la file en cours pour les consulter.
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -85,6 +86,15 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
           <QrCode size={14} />
           <span className="hidden md:inline">{t("ticket.lookupButton")}</span>
           <span className="kbd">F</span>
+        </button>
+
+        <button
+          onClick={openPaperModal}
+          className="btn-ghost text-sm flex items-center gap-1.5"
+          title={t("paper.title")}
+        >
+          <Ticket size={14} />
+          <span className="hidden md:inline">{t("paper.button")}</span>
         </button>
 
         {canManageFeedback && (

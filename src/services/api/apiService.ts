@@ -26,6 +26,23 @@ import {
 } from "../../config/api";
 import { appFetch } from "./nativeFetch";
 
+// ---- Ticket papier (accueil / borne) ----
+
+/** Ticket papier émis par l'agence (`POST /tickets/paper`). */
+export interface PaperTicket {
+  id: string;
+  number: string;
+  qr_token: string;
+  service_name: string | null;
+  agency_name: string | null;
+  position: number;
+  total_in_queue: number;
+  estimated_wait_minutes: number | null;
+  created_at: string;
+}
+
+export type PaperPriority = "standard" | "priority";
+
 // ---- Mock Data ----
 
 const MOCK_BRANCH_ID = "branch-mock-001";
@@ -214,6 +231,40 @@ const mockApi = {
       }
     }
     ticket.requested_priority = undefined;
+  },
+
+  async issuePaperTicket(serviceId: string, _priority: PaperPriority): Promise<PaperTicket> {
+    await delay(250);
+    const service = MOCK_SERVICES.find((s) => s.id === serviceId) ?? MOCK_SERVICES[0];
+    const sameService = mockTickets.filter((t) => t.service_id === service.id);
+    const letter = service.code.charAt(0);
+    const number = `${letter}-${String(sameService.length + 1).padStart(3, "0")}`;
+    const ticket: Ticket = {
+      id: `paper-${Date.now()}`,
+      number,
+      status: "WAITING",
+      priority: 0,
+      service_id: service.id,
+      branch_id: MOCK_BRANCH_ID,
+      created_at: new Date().toISOString(),
+    };
+    mockTickets.push(ticket);
+    const waiting = mockTickets.filter(
+      (t) => t.service_id === service.id && t.status === "WAITING"
+    ).length;
+    return {
+      id: ticket.id,
+      number,
+      // Préfixe « paper » : l'application mobile en mode démo le reconnaît
+      // comme un ticket papier rattachable.
+      qr_token: `paper-${crypto.randomUUID()}`,
+      service_name: service.name,
+      agency_name: MOCK_BRANCH_NAME,
+      position: waiting,
+      total_in_queue: waiting,
+      estimated_wait_minutes: waiting * 4,
+      created_at: ticket.created_at,
+    };
   },
 
   async lookupTicket(codeOrId: string): Promise<Ticket> {
@@ -1410,6 +1461,35 @@ export const apiService = {
   ): Promise<void> {
     if (apiImpl) return apiImpl.decideTicketPriority(ticketId, options);
     await httpClient.post(`/tickets/${ticketId}/priority`, options);
+  },
+
+  async issuePaperTicket(serviceId: string, priority: PaperPriority): Promise<PaperTicket> {
+    if (apiImpl) return apiImpl.issuePaperTicket(serviceId, priority);
+    const { branchId } = requireApiContext();
+    // Pas de `client_action_id` : le serveur ne déduplique pas les tickets
+    // papier (pas de propriétaire) — en cas de doute, on réimprime celui reçu.
+    const dto = await httpClient.post<{
+      id: string;
+      number: string;
+      qr_token: string;
+      service_name?: string | null;
+      agency_name?: string | null;
+      position?: number | null;
+      total_in_queue?: number | null;
+      estimated_wait_minutes?: number | null;
+      created_at: string;
+    }>("/tickets/paper", { agency_id: branchId, service_id: serviceId, priority });
+    return {
+      id: dto.id,
+      number: dto.number,
+      qr_token: dto.qr_token,
+      service_name: dto.service_name ?? null,
+      agency_name: dto.agency_name ?? null,
+      position: dto.position ?? 0,
+      total_in_queue: dto.total_in_queue ?? 0,
+      estimated_wait_minutes: dto.estimated_wait_minutes ?? null,
+      created_at: dto.created_at,
+    };
   },
 
   async lookupTicket(codeOrId: string): Promise<Ticket> {

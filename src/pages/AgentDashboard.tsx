@@ -10,6 +10,7 @@ import { AgentLayout } from "../components/layout/AgentLayout";
 import { ShortcutsHelp } from "../components/shortcuts/ShortcutsHelp";
 import { TransferModal } from "../components/ticket/TransferModal";
 import { TicketLookupModal } from "../components/ticket/TicketLookupModal";
+import { PaperTicketModal } from "../components/ticket/PaperTicketModal";
 import { useAppStore } from "../store/app.store";
 import { useCounterStore } from "../store/counterStore";
 import { useTicketStore } from "../store/ticketStore";
@@ -556,6 +557,8 @@ export function AgentDashboard() {
       <TransferModal />
       {/* Modale de recherche / scan QR / priorité */}
       <TicketLookupModal />
+      {/* Modale ticket papier (accueil) */}
+      <PaperTicketModal />
     </AgentLayout>
   );
 }
