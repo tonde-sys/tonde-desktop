@@ -42,21 +42,21 @@ export const useQueueStore = create<QueueState>()((set, get) => ({
     const pending = loadPromises.get(branchId);
     if (pending) return pending;
 
-    let loadPromise!: Promise<void>;
-    loadPromise = (async () => {
-      const isCurrentBranch = () => activeBranchId === branchId;
-      set((state) => ({
-        isLoading: true,
-        ...(state.loadedBranchId !== branchId
-          ? {
-              queues: [],
-              services: [],
-              lastUpdated: null,
-              dataSource: null,
-              loadedBranchId: branchId,
-            }
-          : {}),
-      }));
+    const isCurrentBranch = () => activeBranchId === branchId;
+    set((state) => ({
+      isLoading: true,
+      ...(state.loadedBranchId !== branchId
+        ? {
+            queues: [],
+            services: [],
+            lastUpdated: null,
+            dataSource: null,
+            loadedBranchId: branchId,
+          }
+        : {}),
+    }));
+
+    const loadPromise = Promise.resolve().then(async () => {
       try {
         const [queues, services] = await Promise.all([
           apiService.getQueues(branchId),
@@ -99,7 +99,7 @@ export const useQueueStore = create<QueueState>()((set, get) => ({
           loadPromises.delete(branchId);
         }
       }
-    })();
+    });
 
     loadPromises.set(branchId, loadPromise);
     return loadPromise;
