@@ -148,6 +148,10 @@ export type WebSocketEventType =
   | "TICKET_CALLED"
   | "QUEUE_UPDATE"
   | "COUNTER_QUEUE_CHANGED"
+  | "COUNTER_OPEN"
+  | "COUNTER_CLOSE"
+  | "COUNTER_PAUSE"
+  | "COUNTER_RESUME"
   | "COUNTER_STATUS"
   | "TICKET_TRANSFERRED"
   | "AGENT_MESSAGE"
@@ -174,6 +178,13 @@ export interface QueueUpdatePayload {
 
 export interface CounterStatusPayload {
   counter: Counter;
+}
+
+export interface CounterAvailabilityPayload {
+  agency_id: string;
+  counter_id: string;
+  counter_name: string;
+  paused_until: string | null;
 }
 
 export interface CounterQueueChangedPayload {

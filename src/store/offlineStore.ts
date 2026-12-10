@@ -9,6 +9,40 @@ import { db } from "../services/database/db";
 import { apiService } from "../services/api/apiService";
 import { nanoid } from "nanoid";
 
+const SYNC_RETRY_BASE_MS = 1000;
+const SYNC_RETRY_MAX_MS = 60_000;
+let syncRetryTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function isRetryableSyncError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.name === "ApiError" &&
+    "status" in error &&
+    typeof error.status === "number" &&
+    (error.status === 0 ||
+      error.status === 408 ||
+      error.status === 425 ||
+      error.status === 429 ||
+      error.status >= 500)
+  );
+}
+
+function retryDelay(retryCount: number): number {
+  return Math.min(
+    SYNC_RETRY_BASE_MS * 2 ** Math.min(retryCount - 1, 6),
+    SYNC_RETRY_MAX_MS
+  );
+}
+
+function scheduleSyncRetry(delay: number): void {
+  if (syncRetryTimeout) clearTimeout(syncRetryTimeout);
+  syncRetryTimeout = setTimeout(() => {
+    syncRetryTimeout = null;
+    const state = useOfflineStore.getState();
+    if (state.isOnline) void state.syncPending();
+  }, delay);
+}
+
 interface OfflineState {
   isOnline: boolean;
   connectionStatus: ConnectionStatus;
@@ -106,56 +140,75 @@ export const useOfflineStore = create<OfflineState>()((set, get) => ({
     if (pending.length === 0) return;
 
     set({ isSyncing: true });
+    let allSucceeded = true;
+    let nextRetryDelay = 0;
 
-    for (const item of pending) {
-      set((state) => ({
-        syncQueue: state.syncQueue.map((i) =>
-          i.id === item.id ? { ...i, status: "SYNCING" } : i
-        ),
-      }));
-      await db.updateSyncItemStatus(item.id, "SYNCING");
+    try {
+      for (const item of pending) {
+        set((state) => ({
+          syncQueue: state.syncQueue.map((i) =>
+            i.id === item.id ? { ...i, status: "SYNCING" } : i
+          ),
+        }));
+        await db.updateSyncItemStatus(item.id, "SYNCING");
 
-      try {
-        await dispatchSyncAction(item);
-        const done: SyncQueueItem = {
-          ...item,
-          status: "DONE",
-          synced_at: new Date().toISOString(),
-          error: undefined,
-        };
-        await db.updateSyncItemStatus(
-          item.id,
-          "DONE",
-          done.synced_at,
-          item.retry_count
-        );
-        set((state) => ({
-          syncQueue: state.syncQueue.map((i) => (i.id === item.id ? done : i)),
-        }));
-      } catch (err) {
-        const retryCount = item.retry_count + 1;
-        const message =
-          err instanceof Error ? err.message : "Échec de synchronisation";
-        const failed: SyncQueueItem = {
-          ...item,
-          status: retryCount >= 3 ? "FAILED" : "PENDING",
-          retry_count: retryCount,
-          error: message,
-        };
-        await db.updateSyncItemStatus(
-          item.id,
-          failed.status,
-          undefined,
-          retryCount,
-          message
-        );
-        set((state) => ({
-          syncQueue: state.syncQueue.map((i) => (i.id === item.id ? failed : i)),
-        }));
+        try {
+          await dispatchSyncAction(item);
+          const done: SyncQueueItem = {
+            ...item,
+            status: "DONE",
+            synced_at: new Date().toISOString(),
+            error: undefined,
+          };
+          await db.updateSyncItemStatus(
+            item.id,
+            "DONE",
+            done.synced_at,
+            item.retry_count
+          );
+          set((state) => ({
+            syncQueue: state.syncQueue.map((i) =>
+              i.id === item.id ? done : i
+            ),
+          }));
+        } catch (err) {
+          allSucceeded = false;
+          const retryCount = item.retry_count + 1;
+          const message =
+            err instanceof Error ? err.message : "Échec de synchronisation";
+          const retryable = isRetryableSyncError(err);
+          const failed: SyncQueueItem = {
+            ...item,
+            status: retryable ? "PENDING" : "FAILED",
+            retry_count: retryCount,
+            error: message,
+          };
+          await db.updateSyncItemStatus(
+            item.id,
+            failed.status,
+            undefined,
+            retryCount,
+            message
+          );
+          set((state) => ({
+            syncQueue: state.syncQueue.map((i) =>
+              i.id === item.id ? failed : i
+            ),
+          }));
+
+          if (retryable) {
+            nextRetryDelay = Math.max(nextRetryDelay, retryDelay(retryCount));
+          }
+        }
       }
+    } finally {
+      set({
+        isSyncing: false,
+        ...(allSucceeded ? { lastSyncAt: new Date().toISOString() } : {}),
+      });
     }
 
-    set({ isSyncing: false, lastSyncAt: new Date().toISOString() });
+    if (nextRetryDelay > 0) scheduleSyncRetry(nextRetryDelay);
   },
 
   loadSyncQueue: async () => {

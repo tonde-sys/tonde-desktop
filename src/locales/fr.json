@@ -104,7 +104,8 @@
   "status": {
     "connected": "Connecté",
     "reconnecting": "Reconnexion...",
-    "offline": "Hors ligne — dernier état affiché"
+    "offline": "Hors ligne — dernier état affiché",
+    "lastUpdated": "données reçues à {{time}}"
   },
   "outbox": {
     "title": "Actions hors ligne",

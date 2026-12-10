@@ -104,7 +104,8 @@
   "status": {
     "connected": "Connected",
     "reconnecting": "Reconnecting...",
-    "offline": "Offline — last known state"
+    "offline": "Offline — last known state",
+    "lastUpdated": "data received at {{time}}"
   },
   "outbox": {
     "title": "Offline actions",

@@ -70,6 +70,7 @@ pub fn run() {
             // Cache files & services
             db::db_cache_queues,
             db::db_get_cached_queues,
+            db::db_get_cache_updated_at,
             db::db_cache_services,
             db::db_get_cached_services,
             // Outbox de synchronisation

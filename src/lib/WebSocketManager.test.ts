@@ -6,6 +6,7 @@ vi.mock("../config/api", async (importOriginal) => {
 });
 
 import { useQueueStore } from "../store/queueStore";
+import { useCounterStore } from "../store/counterStore";
 import { wsManager } from "./WebSocketManager";
 
 class MockWebSocket {
@@ -24,9 +25,13 @@ class MockWebSocket {
   onerror: (() => void) | null = null;
   send = vi.fn();
   close = vi.fn(() => {
-    this.readyState = 3;
-    this.onclose?.({ code: 1000 } as CloseEvent);
+    this.serverClose(1000);
   });
+
+  serverClose(code: number) {
+    this.readyState = 3;
+    this.onclose?.({ code } as CloseEvent);
+  }
 
   open() {
     this.readyState = MockWebSocket.OPEN;
@@ -41,17 +46,21 @@ class MockWebSocket {
 describe("WebSocketManager counter queue events", () => {
   let socket: MockWebSocket;
   let loadQueues: ReturnType<typeof vi.spyOn>;
+  let loadMyCounter: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     MockWebSocket.instances = [];
     vi.stubGlobal("WebSocket", MockWebSocket);
     loadQueues = vi.spyOn(useQueueStore.getState(), "loadQueues").mockResolvedValue();
+    loadMyCounter = vi.spyOn(useCounterStore.getState(), "loadMyCounter").mockResolvedValue();
   });
 
   afterEach(() => {
     wsManager.disconnect();
     loadQueues.mockRestore();
+    loadMyCounter.mockRestore();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("refreshes queues when counter_queue_changed arrives", async () => {
@@ -74,5 +83,35 @@ describe("WebSocketManager counter queue events", () => {
 
     await vi.waitFor(() => expect(loadQueues).toHaveBeenCalledTimes(2));
     expect(loadQueues).toHaveBeenLastCalledWith("branch-1");
+  });
+
+  it("refreshes the local counter when its status changes", async () => {
+    wsManager.connect("counter-1", "token-1", "branch-1");
+    socket = MockWebSocket.instances[0];
+    socket.open();
+
+    await vi.waitFor(() => expect(loadQueues).toHaveBeenCalledTimes(1));
+    socket.receive({
+      type: "counter_pause",
+      agency_id: "branch-1",
+      counter_id: "counter-1",
+      counter_name: "Guichet 1",
+      paused_until: "2026-12-08T22:30:00Z",
+    });
+
+    await vi.waitFor(() => expect(loadMyCounter).toHaveBeenCalledWith("counter-1"));
+    await vi.waitFor(() => expect(loadQueues).toHaveBeenCalledTimes(2));
+  });
+
+  it("reconnects after an unexpected clean server close", async () => {
+    vi.useFakeTimers();
+    wsManager.connect("counter-1", "token-1", "branch-1");
+    socket = MockWebSocket.instances[0];
+    socket.open();
+    socket.serverClose(1000);
+
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(MockWebSocket.instances).toHaveLength(2);
   });
 });
