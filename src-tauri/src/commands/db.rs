@@ -467,6 +467,19 @@ pub fn get_cached_queues(conn: &Connection, branch_id: &str) -> Result<Vec<Value
     collect_json(rows)
 }
 
+pub fn get_cache_updated_at(conn: &Connection, branch_id: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT MAX(updated_at) FROM (
+             SELECT updated_at FROM queues WHERE branch_id = ?1
+             UNION ALL
+             SELECT updated_at FROM services WHERE branch_id = ?1
+         )",
+        [branch_id],
+        |row| row.get(0),
+    )
+    .map_err(db_err)
+}
+
 pub fn cache_services(
     conn: &Connection,
     branch_id: &str,
@@ -512,6 +525,14 @@ pub fn db_get_cached_queues(
     branch_id: String,
 ) -> Result<Vec<Value>, String> {
     get_cached_queues(&*lock(&state)?, &branch_id)
+}
+
+#[tauri::command]
+pub fn db_get_cache_updated_at(
+    state: State<'_, Db>,
+    branch_id: String,
+) -> Result<Option<String>, String> {
+    get_cache_updated_at(&*lock(&state)?, &branch_id)
 }
 
 #[tauri::command]
@@ -758,6 +779,19 @@ mod tests {
             get_ticket_by_id(&conn, "t9").unwrap().is_none(),
             "l'ancien ticket en attente doit disparaître du cache"
         );
+    }
+
+    #[test]
+    fn horodate_le_cache_et_isole_la_date_par_agence() {
+        let conn = setup();
+        let queue = serde_json::json!({"service_id": "s1", "tickets": []});
+        assert_eq!(get_cache_updated_at(&conn, "b1").unwrap(), None);
+
+        cache_queues(&conn, "b1", &[queue]).unwrap();
+
+        let updated_at = get_cache_updated_at(&conn, "b1").unwrap().unwrap();
+        assert!(updated_at.ends_with('Z'));
+        assert_eq!(get_cache_updated_at(&conn, "b2").unwrap(), None);
     }
 
     #[test]

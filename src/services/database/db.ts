@@ -110,6 +110,14 @@ export const db = {
     return safeInvoke<Queue[]>("db_get_cached_queues", { branchId }, []);
   },
 
+  async getCacheUpdatedAt(branchId: string): Promise<string | null> {
+    return safeInvoke<string | null>(
+      "db_get_cache_updated_at",
+      { branchId },
+      null
+    );
+  },
+
   async cacheServices(services: Service[], branchId: string): Promise<void> {
     await safeInvoke<void>(
       "db_cache_services",

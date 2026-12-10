@@ -8,6 +8,7 @@ import type {
   WebSocketEventType,
   QueueUpdatePayload,
   CounterStatusPayload,
+  CounterAvailabilityPayload,
 } from "../types";
 import { API_PREFIX, IS_MOCK_MODE, WS_BASE_URL } from "../config/api";
 import { useOfflineStore } from "../store/offlineStore";
@@ -31,6 +32,7 @@ class WebSocketManager {
   private retryCount = 0;
   private retryTimeout: ReturnType<typeof setTimeout> | null = null;
   private isIntentionallyClosed = false;
+  private connectionGeneration = 0;
   private handlers = new Map<WebSocketEventType, Set<EventHandler>>();
   private pingInterval: ReturnType<typeof setInterval> | null = null;
   private refreshPromise: Promise<void> | null = null;
@@ -55,6 +57,7 @@ class WebSocketManager {
         this.ws.readyState === WebSocket.CONNECTING);
     if (alreadyConnected && this.branchId === branchId) return;
 
+    const generation = ++this.connectionGeneration;
     this.isIntentionallyClosed = true;
     this._clearTimers();
     this.ws?.close(1000, "Reconnect");
@@ -66,10 +69,11 @@ class WebSocketManager {
     this.isIntentionallyClosed = false;
     this.retryCount = 0;
 
-    this._connect();
+    this._connect(generation);
   }
 
   disconnect(): void {
+    this.connectionGeneration++;
     this.isIntentionallyClosed = true;
     this._clearTimers();
     this.ws?.close(1000, "User disconnect");
@@ -96,8 +100,13 @@ class WebSocketManager {
 
   // ---- Internal ----
 
-  private _connect(): void {
-    if (!this.counterId || !this.token) return;
+  private _connect(generation: number): void {
+    if (
+      generation !== this.connectionGeneration ||
+      this.isIntentionallyClosed ||
+      !this.counterId ||
+      !this.token
+    ) return;
 
     useOfflineStore.getState().setConnectionStatus("RECONNECTING");
 
@@ -106,13 +115,22 @@ class WebSocketManager {
       `${encodeURIComponent(this.counterId)}?token=${encodeURIComponent(this.token)}`;
 
     try {
-      this.ws = new WebSocket(url);
+      const socket = new WebSocket(url);
+      this.ws = socket;
+      this._attachSocketHandlers(socket, generation);
     } catch {
-      this._scheduleReconnect();
-      return;
+      this._scheduleReconnect(generation);
     }
+  }
 
-    this.ws.onopen = () => {
+  private _attachSocketHandlers(socket: WebSocket, generation: number): void {
+    const isCurrent = () =>
+      generation === this.connectionGeneration &&
+      this.ws === socket &&
+      !this.isIntentionallyClosed;
+
+    socket.onopen = () => {
+      if (!isCurrent()) return;
       this.retryCount = 0;
       useOfflineStore.getState().setOnline(true);
       useOfflineStore.getState().setConnectionStatus("CONNECTED");
@@ -120,7 +138,8 @@ class WebSocketManager {
       void this._refreshQueues();
     };
 
-    this.ws.onmessage = (event) => {
+    socket.onmessage = (event) => {
+      if (!isCurrent()) return;
       try {
         const msg: unknown = JSON.parse(event.data);
         this._handleMessage(msg);
@@ -129,20 +148,18 @@ class WebSocketManager {
       }
     };
 
-    this.ws.onclose = (event) => {
+    socket.onclose = () => {
+      if (!isCurrent()) return;
       this._stopPing();
-      if (this.isIntentionallyClosed) return;
 
       // Le WebSocket peut tomber alors que l'HTTP fonctionne encore :
       // on signale une reconnexion, pas une perte réseau globale.
       useOfflineStore.getState().setConnectionStatus("RECONNECTING");
 
-      if (event.code !== 1000) {
-        this._scheduleReconnect();
-      }
+      this._scheduleReconnect(generation);
     };
 
-    this.ws.onerror = () => {
+    socket.onerror = () => {
       // onclose will fire after onerror — nothing extra needed
     };
   }
@@ -196,12 +213,27 @@ class WebSocketManager {
         useCounterStore.getState().updateCounterFromWS(p.counter);
         break;
       }
+      case "COUNTER_OPEN":
+      case "COUNTER_CLOSE":
+      case "COUNTER_PAUSE":
+      case "COUNTER_RESUME": {
+        const p = event.payload as CounterAvailabilityPayload;
+        if (p.counter_id === this.counterId) {
+          void useCounterStore.getState().loadMyCounter(p.counter_id);
+        }
+        void this._refreshQueues();
+        break;
+      }
     }
 
     this.handlers.get(event.type)?.forEach((handler) => handler(event.payload));
   }
 
-  private _scheduleReconnect(): void {
+  private _scheduleReconnect(generation: number): void {
+    if (generation !== this.connectionGeneration || this.isIntentionallyClosed) {
+      return;
+    }
+    if (this.retryTimeout) clearTimeout(this.retryTimeout);
     const delay = Math.min(
       BASE_DELAY_MS * Math.pow(2, Math.min(this.retryCount, 5)) + Math.random() * 1000,
       MAX_DELAY_MS
@@ -211,7 +243,8 @@ class WebSocketManager {
     console.info(`[WS] Reconnecting in ${Math.round(delay / 1000)}s (attempt ${this.retryCount})`);
 
     this.retryTimeout = setTimeout(() => {
-      this._connect();
+      this.retryTimeout = null;
+      this._connect(generation);
     }, delay);
   }
 
@@ -257,7 +290,10 @@ class WebSocketManager {
     } catch {
       // The last cached snapshot remains visible if the reload fails.
     } finally {
+      const refreshAgain = this.refreshAgain;
+      this.refreshAgain = false;
       this.refreshPromise = null;
+      if (refreshAgain && this.branchId) void this._refreshQueues();
     }
   }
 

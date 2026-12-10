@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncQueueItem, SyncStatus } from "../types";
+import { ApiError, apiService } from "../services/api/apiService";
 import { belongsToActor, useOfflineStore } from "./offlineStore";
 
 function makeItem(
@@ -27,6 +28,12 @@ describe("outbox par agent", () => {
       isSyncing: false,
       isOnline: true,
     });
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("ne compte que les actions de l'agent connecté", () => {
@@ -86,5 +93,40 @@ describe("outbox par agent", () => {
     expect(belongsToActor(makeItem("mine", "PENDING", { user_id: "agent-a" }), null)).toBe(
       false
     );
+  });
+
+  it("réessaie une erreur serveur temporaire avec un délai croissant", async () => {
+    vi.useFakeTimers();
+    const completeTicket = vi
+      .spyOn(apiService, "completeTicket")
+      .mockRejectedValue(new ApiError("Service indisponible", 503));
+    useOfflineStore.setState({
+      actor: agentA,
+      isOnline: true,
+      syncQueue: [
+        makeItem("retryable", "PENDING", {
+          ticket_id: "ticket-1",
+          counter_id: "counter-1",
+          user_id: agentA.userId,
+        }),
+      ],
+    });
+
+    await useOfflineStore.getState().syncPending();
+    expect(completeTicket).toHaveBeenCalledTimes(1);
+    expect(useOfflineStore.getState().syncQueue[0]).toMatchObject({
+      status: "PENDING",
+      retry_count: 1,
+    });
+    expect(useOfflineStore.getState().lastSyncAt).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(completeTicket).toHaveBeenCalledTimes(2);
+    expect(useOfflineStore.getState().syncQueue[0]).toMatchObject({
+      status: "PENDING",
+      retry_count: 2,
+    });
+    expect(useOfflineStore.getState().isSyncing).toBe(false);
   });
 });

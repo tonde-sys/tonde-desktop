@@ -6,13 +6,23 @@
 
 import { useTranslation } from "react-i18next";
 import { useOfflineStore } from "../../store/offlineStore";
+import { useQueueStore } from "../../store/queueStore";
 import { WifiOff, RefreshCw } from "lucide-react";
 import { OutboxPanel } from "./OutboxPanel";
 
 export function ConnectionStatusBar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const status = useOfflineStore((s) => s.connectionStatus);
   const isOnline = useOfflineStore((s) => s.isOnline);
+  const lastUpdated = useQueueStore((s) => s.lastUpdated);
+  const lastUpdatedLabel = lastUpdated
+    ? t("status.lastUpdated", {
+        time: new Date(lastUpdated).toLocaleString(i18n.language, {
+          dateStyle: "short",
+          timeStyle: "short",
+        }),
+      })
+    : null;
 
   if (!isOnline) {
     return (
@@ -20,6 +30,7 @@ export function ConnectionStatusBar() {
         <div className="flex items-center gap-2">
           <WifiOff size={12} />
           <span>{t("status.offline")}</span>
+          {lastUpdatedLabel && <span>· {lastUpdatedLabel}</span>}
         </div>
         <OutboxPanel />
       </div>
@@ -43,6 +54,7 @@ export function ConnectionStatusBar() {
       <div className="flex items-center gap-2">
         <RefreshCw size={12} className="animate-spin" />
         <span>{t("status.reconnecting")}</span>
+        {lastUpdatedLabel && <span>· {lastUpdatedLabel}</span>}
       </div>
       <OutboxPanel />
     </div>
