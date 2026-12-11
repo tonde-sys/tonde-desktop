@@ -43,6 +43,7 @@ interface TicketState {
     priority?: "standard" | "priority" | "vip" | "emergency"
   ) => Promise<Ticket | null>;
   loadHeldTickets: (branchId: string) => Promise<void>;
+  applyCounterEvent: (event: CounterQueueEvent) => void;
   complete: (ticketId: string, counterId: string) => Promise<void>;
   transfer: (ticketId: string, toCounterId: string, toServiceId: string) => Promise<boolean>;
 
@@ -55,7 +56,33 @@ interface TicketState {
   getProcessingDuration: () => number;
 }
 
+/** Événement `counter_queue_changed` reçu par le guichet (voir le backend). */
+export interface CounterQueueEvent {
+  reason?: string | null;
+  status?: string | null;
+  ticket_number?: string | null;
+  counter_id?: string | null;
+}
+
 type NotificationType = "info" | "success" | "warning" | "error";
+
+/**
+ * Tickets que CE poste est en train de remettre en file. L'événement serveur
+ * de la reprise arrive parfois avant la réponse HTTP : sans cette mémoire, le
+ * poste annoncerait « le client a repris sa place » pour sa propre action.
+ */
+const pendingReturns = new Set<string>();
+
+/** Reprises annoncées par le serveur, en attente de la relecture du panneau. */
+const announcedReturns = new Set<string>();
+
+const HELD_MAX = 10;
+const HELD_MAX_AGE_MS = 12 * 3600 * 1000;
+
+function isRecentHeld(ticket: Ticket, nowMs = Date.now()): boolean {
+  const createdMs = Date.parse(ticket.created_at);
+  return Number.isNaN(createdMs) || createdMs >= nowMs - HELD_MAX_AGE_MS;
+}
 
 function notify(type: NotificationType, title: string, message?: string): void {
   useAppStore.getState().addNotification({ type, title, message });
@@ -101,6 +128,17 @@ function refreshQueues(): void {
   const branchId = useCounterStore.getState().myCounter?.branch_id;
   if (branchId) {
     void useQueueStore.getState().loadQueues(branchId);
+  }
+}
+
+/** Relit un ticket qui a quitté le panneau et met le cache local à jour. */
+async function reconcileHeldTicket(ticket: Ticket): Promise<Ticket | null> {
+  try {
+    const fresh = await apiService.getTicket(ticket.id);
+    await db.upsertTicket(fresh);
+    return fresh;
+  } catch {
+    return null;
   }
 }
 
@@ -515,6 +553,7 @@ export const useTicketStore = create<TicketState>()((set, get) => ({
   returnToQueue: async (ticket) => {
     if (get().isLoading) return false;
     set({ isLoading: true });
+    pendingReturns.add(ticket.number);
     try {
       let degrade = false;
       if (ticket.status === "INCOMPLETE") {
@@ -552,6 +591,27 @@ export const useTicketStore = create<TicketState>()((set, get) => ({
       );
       return true;
     } catch (err) {
+      // Le ticket n'est plus absent : quelqu'un a agi avant ce poste — le
+      // client depuis son téléphone, un collègue, ou le serveur qui a clos
+      // la fenêtre de reprise. On relit l'état réel au lieu d'afficher une
+      // erreur pour une situation déjà réglée.
+      if (err instanceof ApiError && err.code === "INVALID_TRANSITION") {
+        const settled = await reconcileHeldTicket(ticket);
+        set((state) => ({
+          heldTickets: state.heldTickets.filter((t) => t.id !== ticket.id),
+        }));
+        refreshQueues();
+        notify(
+          "info",
+          settled?.status === "WAITING"
+            ? `Ticket ${ticket.number} déjà revenu en file`
+            : `Ticket ${ticket.number} n'est plus en suspens`,
+          settled?.status === "WAITING"
+            ? "Le client avait déjà repris sa place depuis son téléphone."
+            : undefined
+        );
+        return settled?.status === "WAITING";
+      }
       const notice = absenceErrorMessage(err);
       notify(
         notice ? "warning" : "error",
@@ -560,6 +620,8 @@ export const useTicketStore = create<TicketState>()((set, get) => ({
       );
       return false;
     } finally {
+      // Laisse passer l'écho serveur de cette remise en file avant d'oublier.
+      setTimeout(() => pendingReturns.delete(ticket.number), 5000);
       set({ isLoading: false });
     }
   },
@@ -620,20 +682,94 @@ export const useTicketStore = create<TicketState>()((set, get) => ({
 
   loadHeldTickets: async (branchId) => {
     if (!branchId) return;
+    // 1. Le cache local s'affiche tout de suite, réseau ou pas.
+    if (get().heldTickets.length === 0) {
+      try {
+        const [absentTickets, incompleteTickets] = await Promise.all([
+          db.getTicketsByStatus(branchId, "ABSENT"),
+          db.getTicketsByStatus(branchId, "INCOMPLETE"),
+        ]);
+        const cached = [...incompleteTickets, ...absentTickets].filter((t) =>
+          isRecentHeld(t)
+        );
+        if (get().heldTickets.length === 0 && cached.length > 0) {
+          set({ heldTickets: cached.slice(0, HELD_MAX) });
+        }
+      } catch {
+        // Cache SQLite indisponible : le serveur prendra le relais.
+      }
+    }
+
+    // 2. Puis la vérité serveur, la même pour tous les guichets de l'agence.
+    if (!useOfflineStore.getState().isOnline) return;
+    let server: Ticket[];
     try {
-      const [absentTickets, incompleteTickets] = await Promise.all([
-        db.getTicketsByStatus(branchId, "ABSENT"),
-        db.getTicketsByStatus(branchId, "INCOMPLETE"),
-      ]);
-      const cached = [...incompleteTickets, ...absentTickets];
-      const cutoffMs = Date.now() - 12 * 3600 * 1000;
-      const held = cached.filter((t) => {
-        const createdMs = Date.parse(t.created_at);
-        return Number.isNaN(createdMs) || createdMs >= cutoffMs;
-      });
-      set({ heldTickets: held.slice(0, 10) });
+      server = await apiService.getHeldTickets(branchId);
     } catch {
-      // Cache SQLite indisponible
+      return; // Hors ligne ou serveur lent : la liste affichée reste.
+    }
+
+    const previous = get().heldTickets;
+    const serverIds = new Set(server.map((t) => t.id));
+    set({ heldTickets: server.slice(0, HELD_MAX) });
+    await Promise.all(server.map((t) => db.upsertTicket(t)));
+
+    // 3. Ce qui a quitté la liste ailleurs que sur ce poste : on relit son
+    //    état réel (cache local exact hors ligne) et on prévient l'agent
+    //    quand c'est le client qui a repris sa place.
+    const gone = previous.filter(
+      (t) => !serverIds.has(t.id) && !pendingReturns.has(t.number)
+    );
+    for (const ticket of gone) {
+      const fresh = await reconcileHeldTicket(ticket);
+      const returned =
+        fresh?.status === "WAITING" || announcedReturns.has(ticket.number);
+      announcedReturns.delete(ticket.number);
+      if (ticket.status === "ABSENT" && returned) {
+        notify(
+          "info",
+          `Le client ${ticket.number} a repris sa place`,
+          "Il est de retour dans la file : il sera appelé à son tour."
+        );
+      }
+    }
+  },
+
+  applyCounterEvent: (event) => {
+    const number = event.ticket_number ?? undefined;
+    if (!number) return;
+    if (event.reason === "ticket_returned" && !pendingReturns.has(number)) {
+      announcedReturns.add(number);
+    }
+    // Le serveur a déclaré absent le ticket affiché à ce guichet (délai de
+    // présentation écoulé) : l'écran de service ne doit pas continuer à
+    // montrer un client « appelé » qui ne l'est plus.
+    const current = get().currentTicket;
+    if (
+      event.status === "absent" &&
+      current?.number === number &&
+      current.status === "CALLED"
+    ) {
+      const absentTicket: Ticket = {
+        ...current,
+        status: "ABSENT",
+        closed_at: nowIso(),
+      };
+      set((state) => ({
+        currentTicket: null,
+        processingStartedAt: null,
+        heldTickets: [
+          absentTicket,
+          ...state.heldTickets.filter((t) => t.id !== absentTicket.id),
+        ].slice(0, HELD_MAX),
+      }));
+      void db.upsertTicket(absentTicket);
+      void playAlertSound();
+      notify(
+        "warning",
+        `Ticket ${number} passé absent`,
+        "Le délai de présentation est écoulé. Le client peut encore reprendre sa place."
+      );
     }
   },
 

@@ -37,6 +37,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+/** Heure locale « 19:30 » d'une échéance serveur ; vide si illisible. */
+function formatClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export function AgentDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
@@ -521,11 +528,25 @@ export function AgentDashboard() {
                       >
                         {t(`ticket.status.${item.status.toLowerCase()}`)}
                       </span>
+                      {item.status === "ABSENT" && (
+                        <span className="text-[10px] text-text-muted truncate">
+                          {item.recovery_allowed === false
+                            ? t("ticket.recoveryClosed")
+                            : item.recovery_expires_at
+                              ? t("ticket.recoveryUntil", {
+                                  time: formatClock(item.recovery_expires_at),
+                                })
+                              : null}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        disabled={isLoading}
+                        disabled={
+                          isLoading ||
+                          (item.status === "ABSENT" && item.recovery_allowed === false)
+                        }
                         onClick={() => void returnToQueue(item)}
                         className="btn-ghost text-[11px] py-1 px-2 border border-border-subtle flex items-center gap-1"
                         title={t("ticket.requeue")}

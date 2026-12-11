@@ -7,6 +7,7 @@ vi.mock("../config/api", async (importOriginal) => {
 
 import { useQueueStore } from "../store/queueStore";
 import { useCounterStore } from "../store/counterStore";
+import { useTicketStore } from "../store/ticketStore";
 import { wsManager } from "./WebSocketManager";
 
 class MockWebSocket {
@@ -47,18 +48,26 @@ describe("WebSocketManager counter queue events", () => {
   let socket: MockWebSocket;
   let loadQueues: ReturnType<typeof vi.spyOn>;
   let loadMyCounter: ReturnType<typeof vi.spyOn>;
+  let loadHeldTickets: ReturnType<typeof vi.spyOn>;
+  let applyCounterEvent: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     MockWebSocket.instances = [];
     vi.stubGlobal("WebSocket", MockWebSocket);
     loadQueues = vi.spyOn(useQueueStore.getState(), "loadQueues").mockResolvedValue();
     loadMyCounter = vi.spyOn(useCounterStore.getState(), "loadMyCounter").mockResolvedValue();
+    loadHeldTickets = vi.spyOn(useTicketStore.getState(), "loadHeldTickets").mockResolvedValue();
+    applyCounterEvent = vi
+      .spyOn(useTicketStore.getState(), "applyCounterEvent")
+      .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     wsManager.disconnect();
     loadQueues.mockRestore();
     loadMyCounter.mockRestore();
+    loadHeldTickets.mockRestore();
+    applyCounterEvent.mockRestore();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -83,6 +92,32 @@ describe("WebSocketManager counter queue events", () => {
 
     await vi.waitFor(() => expect(loadQueues).toHaveBeenCalledTimes(2));
     expect(loadQueues).toHaveBeenLastCalledWith("branch-1");
+  });
+
+  it("keeps the held tickets panel in sync with the server", async () => {
+    // Le client reprend sa place depuis son téléphone : tous les guichets
+    // de l'agence doivent le voir quitter le panneau « En suspens ».
+    wsManager.connect("counter-1", "token-1", "branch-1");
+    socket = MockWebSocket.instances[0];
+    socket.open();
+
+    await vi.waitFor(() => expect(loadHeldTickets).toHaveBeenCalledTimes(1));
+    socket.receive({
+      type: "counter_queue_changed",
+      agency_id: "branch-1",
+      service_id: "service-1",
+      reason: "ticket_returned",
+      ticket_number: "A-004",
+      status: "waiting",
+      counter_id: null,
+      counter_name: null,
+    });
+
+    await vi.waitFor(() => expect(loadHeldTickets).toHaveBeenCalledTimes(2));
+    expect(loadHeldTickets).toHaveBeenLastCalledWith("branch-1");
+    expect(applyCounterEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "ticket_returned", ticket_number: "A-004" })
+    );
   });
 
   it("refreshes the local counter when its status changes", async () => {

@@ -69,6 +69,8 @@
     "requeueShort": "Requeue",
     "closeTicket": "Close",
     "heldTickets": "Held tickets",
+    "recoveryUntil": "until {{time}}",
+    "recoveryClosed": "Can't resume",
     "lookupButton": "Ticket / QR",
     "lookupTitle": "Find or scan a ticket",
     "lookupPlaceholder": "QR token or ticket ID…",

@@ -188,6 +188,13 @@ const mockApi = {
     return { position: 1, queue_degraded: false };
   },
 
+  async getHeldTickets(_branchId: string): Promise<Ticket[]> {
+    await delay(100);
+    return mockTickets
+      .filter((t) => t.status === "ABSENT" || t.status === "INCOMPLETE")
+      .map((t) => ({ ...t, recovery_allowed: true }));
+  },
+
   async requeueTicket(ticketId: string): Promise<void> {
     await delay(200);
     const ticket = mockTickets.find((t) => t.id === ticketId);
@@ -850,6 +857,41 @@ interface BackendTicket {
   client_phone?: string | null;
 }
 
+/** Ligne de `GET /tickets/held` : un ticket en suspens de l'agence. */
+interface BackendHeldTicket {
+  ticket_id: string;
+  number: string;
+  status: string;
+  priority: string;
+  service_id: string;
+  service_name?: string | null;
+  counter_name?: string | null;
+  missed_count?: number | null;
+  recovery_expires_at?: string | null;
+  recovery_allowed?: boolean | null;
+  held_since?: string | null;
+  created_at: string;
+}
+
+function mapHeldTicket(dto: BackendHeldTicket, branchId: string): Ticket {
+  return {
+    id: dto.ticket_id,
+    number: dto.number,
+    status: TICKET_STATUS_MAP[dto.status] ?? "ABSENT",
+    priority: mapTicketPriority(dto.priority),
+    created_at: dto.created_at,
+    // Début de l'absence : sert de repère au panneau et au cache local.
+    closed_at: dto.held_since ?? undefined,
+    service_id: dto.service_id,
+    branch_id: branchId,
+    missed_count: dto.missed_count ?? undefined,
+    recovery_expires_at: dto.recovery_expires_at ?? undefined,
+    recovery_allowed: dto.recovery_allowed ?? undefined,
+    service_name: dto.service_name ?? undefined,
+    counter_name: dto.counter_name ?? undefined,
+  };
+}
+
 interface BackendService {
   id: string;
   name: string;
@@ -1437,6 +1479,20 @@ export const apiService = {
   async returnTicketToQueue(ticketId: string): Promise<RequeueResult> {
     if (apiImpl) return apiImpl.returnTicketToQueue(ticketId);
     return httpClient.post<RequeueResult>(`/tickets/${ticketId}/return`);
+  },
+
+  /**
+   * Tickets en suspens de l'agence (absents, interrompus) — la MÊME liste
+   * pour tous les guichets. Remplace la liste locale de chaque poste, qui
+   * ignorait les reprises faites depuis le téléphone, les absences
+   * automatiques et les actions des collègues.
+   */
+  async getHeldTickets(branchId: string): Promise<Ticket[]> {
+    if (apiImpl) return apiImpl.getHeldTickets(branchId);
+    const data = await httpClient.get<{ entries?: BackendHeldTicket[] }>(
+      `/tickets/held?agency_id=${encodeURIComponent(branchId)}`
+    );
+    return (data.entries ?? []).map((dto) => mapHeldTicket(dto, branchId));
   },
 
   async requeueTicket(ticketId: string): Promise<void> {

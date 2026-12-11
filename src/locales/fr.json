@@ -69,6 +69,8 @@
     "requeueShort": "En file",
     "closeTicket": "Clôturer",
     "heldTickets": "Tickets en suspens",
+    "recoveryUntil": "jusqu'à {{time}}",
+    "recoveryClosed": "Reprise impossible",
     "lookupButton": "Ticket / QR",
     "lookupTitle": "Rechercher ou scanner un ticket",
     "lookupPlaceholder": "Code QR ou identifiant du ticket…",

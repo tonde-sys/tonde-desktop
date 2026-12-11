@@ -14,6 +14,7 @@ import { API_PREFIX, IS_MOCK_MODE, WS_BASE_URL } from "../config/api";
 import { useOfflineStore } from "../store/offlineStore";
 import { useQueueStore } from "../store/queueStore";
 import { useCounterStore } from "../store/counterStore";
+import { useTicketStore, type CounterQueueEvent } from "../store/ticketStore";
 
 type EventHandler<T = unknown> = (payload: T) => void;
 
@@ -197,6 +198,9 @@ class WebSocketManager {
         break;
       }
       case "COUNTER_QUEUE_CHANGED":
+        // Absence, reprise depuis le téléphone, action d'un collègue : le
+        // panneau « En suspens » suit, comme la file.
+        useTicketStore.getState().applyCounterEvent(event.payload as CounterQueueEvent);
         void this._refreshQueues();
         // Filet de sécurité : un événement peut décrire un changement dont
         // l'écriture n'est pas encore visible (file Redis mise à jour juste
@@ -275,6 +279,8 @@ class WebSocketManager {
       while (this.branchId) {
         const branchId = this.branchId;
         this.refreshAgain = false;
+        // Les tickets en suspens se relisent avec la file, sans la retarder.
+        void useTicketStore.getState().loadHeldTickets(branchId);
         await useQueueStore.getState().loadQueues(branchId);
         if (!this.refreshAgain) break;
       }

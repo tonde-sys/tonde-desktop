@@ -50,6 +50,13 @@ export interface Ticket {
   // Redis : `position` vaut alors 0 et il ne faut pas l'afficher.
   queue_degraded?: boolean;
 
+  // Reprise encore possible (fenêtre ouverte, plafond d'absences non
+  // atteint). Fourni par `GET /tickets/held` : le poste ne le devine pas.
+  recovery_allowed?: boolean;
+  // Libellés serveur affichés dans le panneau « En suspens ».
+  service_name?: string;
+  counter_name?: string;
+
   // ── Identité du client (anti-fraude) ──────────────────────
   // Affichés au guichetier lors de l'appel pour vérifier que la personne
   // présente correspond à celle qui a pris le ticket.
