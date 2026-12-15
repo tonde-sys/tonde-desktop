@@ -108,8 +108,15 @@ const mockApi = {
 
   async callNextTicket(_counterId: string, serviceIds: string[]): Promise<Ticket> {
     await delay(300);
+    // Même règle que le serveur (D1) : on arbitre entre les files éligibles —
+    // celles du guichet si `serviceIds` en liste, sinon toutes — par priorité
+    // puis ancienneté, au lieu de prendre « la file du service ».
     const availableTickets = mockTickets
-      .filter(t => t.status === "WAITING" && serviceIds.includes(t.service_id))
+      .filter(
+        (t) =>
+          t.status === "WAITING" &&
+          (serviceIds.length === 0 || serviceIds.includes(t.service_id))
+      )
       .sort((a, b) => {
         if (b.priority !== a.priority) return b.priority - a.priority;
         return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
@@ -920,6 +927,8 @@ interface BackendCallNext {
   ticket_id?: string;
   ticket_number?: string;
   counter_name?: string;
+  /** Service effectivement servi — depuis D1 le serveur peut le choisir. */
+  service_id?: string;
   message?: string;
   client_name?: string | null;
   client_phone?: string | null;
@@ -1166,6 +1175,29 @@ async function fetchBranchDisplay(branchId: string): Promise<BackendDisplay> {
   return httpClient.get<BackendDisplay>(`/branches/${branchId}/display`);
 }
 
+/**
+ * Ancien choix du poste (backend sans D1) : le service le plus chargé parmi
+ * ceux du guichet. N'est plus utilisé que comme repli quand le serveur répond
+ * 422 à un appel sans `service_id`.
+ */
+async function pickLegacyCallTarget(
+  branchId: string,
+  serviceIds: string[]
+): Promise<{ id: string }> {
+  const display = await fetchBranchDisplay(branchId);
+  const candidates = display.services.filter(
+    (service) => serviceIds.length === 0 || serviceIds.includes(service.id)
+  );
+  if (candidates.length === 0) {
+    throw new ApiError("Aucun service actif pour cette agence.", 409, "NO_SERVICE");
+  }
+  const target = [...candidates].sort((a, b) => b.waiting - a.waiting)[0];
+  if (target.waiting <= 0) {
+    throw new ApiError("Aucun ticket en attente", 409, "QUEUE_EMPTY");
+  }
+  return target;
+}
+
 /** Sonde de récupération réseau : légère, sans authentification. */
 export async function checkBackendHealth(): Promise<boolean> {
   const controller = new AbortController();
@@ -1336,32 +1368,30 @@ export const apiService = {
     if (apiImpl) return apiImpl.callNextTicket(counterId, serviceIds);
 
     const context = requireApiContext();
-    const display = await fetchBranchDisplay(context.branchId);
-    const candidates = display.services.filter(
-      (service) => serviceIds.length === 0 || serviceIds.includes(service.id)
-    );
+    const body = { agency_id: context.branchId, counter_id: counterId };
 
-    if (candidates.length === 0) {
-      throw new ApiError(
-        "Aucun service actif pour cette agence.",
-        409,
-        "NO_SERVICE"
+    // D1 : le serveur arbitre la file (score Redis = priorité puis ancienneté)
+    // et applique l'affectation guichet ↔ services. Le poste n'envoie donc plus
+    // `service_id` : il ne choisit plus le service.
+    let result: BackendCallNext;
+    let legacyTargetId: string | undefined;
+    try {
+      result = await httpClient.post<BackendCallNext>(
+        "/tickets/counter/call-next",
+        body
+      );
+    } catch (err) {
+      // Backend antérieur à D1 : `service_id` y est obligatoire et son absence
+      // donne 422. On retombe sur l'ancien choix client le temps que le
+      // serveur soit déployé, pour qu'un poste mis à jour ne casse pas.
+      if (!(err instanceof ApiError) || err.status !== 422) throw err;
+      const target = await pickLegacyCallTarget(context.branchId, serviceIds);
+      legacyTargetId = target.id;
+      result = await httpClient.post<BackendCallNext>(
+        "/tickets/counter/call-next",
+        { ...body, service_id: target.id }
       );
     }
-
-    const target = [...candidates].sort((a, b) => b.waiting - a.waiting)[0];
-    if (target.waiting <= 0) {
-      throw new ApiError("Aucun ticket en attente", 409, "QUEUE_EMPTY");
-    }
-
-    const result = await httpClient.post<BackendCallNext>(
-      "/tickets/counter/call-next",
-      {
-        agency_id: context.branchId,
-        service_id: target.id,
-        counter_id: counterId,
-      }
-    );
 
     if (!result?.ticket_id || !result.ticket_number) {
       throw new ApiError(
@@ -1377,7 +1407,7 @@ export const apiService = {
       number: result.ticket_number,
       status: "CALLED",
       priority: 0,
-      service_id: target.id,
+      service_id: result.service_id ?? legacyTargetId ?? serviceIds[0] ?? "",
       branch_id: context.branchId,
       created_at: now,
       called_at: now,

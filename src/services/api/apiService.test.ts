@@ -427,4 +427,135 @@ describe("apiService — contexte staff & cycle de vie ticket", () => {
       requested_priority: 1,
     });
   });
+
+  it("callNextTicket laisse le serveur arbitrer : aucun service_id dans le corps", async () => {
+    setApiContext({ orgId: "org-1", branchId: "branch-1" });
+    httpClient.setToken("token-abc");
+    fetchMock
+      .mockResolvedValueOnce(
+        mockResponse({
+          success: true,
+          ticket_id: "t-9",
+          ticket_number: "A-009",
+          counter_name: "Guichet 1",
+          service_id: "svc-2",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockResponse({
+          success: true,
+          data: {
+            id: "t-9",
+            number: "A-009",
+            status: "called",
+            priority: "standard",
+            agency_id: "branch-1",
+            service_id: "svc-2",
+            created_at: "2026-12-14T08:00:00Z",
+            called_at: "2026-12-14T08:05:00Z",
+            counter_name: "Guichet 1",
+          },
+        })
+      );
+
+    const ticket = await apiService.callNextTicket("counter-1", []);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}${API_PREFIX}/tickets/counter/call-next`);
+    const body = JSON.parse(String(init.body));
+    expect(body).toEqual({
+      agency_id: "branch-1",
+      counter_id: "counter-1",
+    });
+    expect(body.service_id).toBeUndefined();
+    expect(ticket.id).toBe("t-9");
+    expect(ticket.service_id).toBe("svc-2");
+  });
+
+  it("callNextTicket retombe sur l'ancien choix si le backend exige service_id (422)", async () => {
+    setApiContext({ orgId: "org-1", branchId: "branch-1" });
+    httpClient.setToken("token-abc");
+    fetchMock
+      // 1. Appel sans service_id : refusé par un backend antérieur à D1.
+      .mockResolvedValueOnce(
+        mockResponse(
+          {
+            detail: [
+              {
+                type: "missing",
+                loc: ["body", "service_id"],
+                msg: "Field required",
+              },
+            ],
+          },
+          422
+        )
+      )
+      // 2. Repli : le poste relit l'affichage de l'agence.
+      .mockResolvedValueOnce(
+        mockResponse({
+          success: true,
+          data: {
+            branch: { id: "branch-1", name: "Agence", is_open: true },
+            counters: [],
+            services: [
+              {
+                id: "svc-1",
+                name: "Dépôts",
+                ticket_prefix: "A",
+                waiting: 2,
+                estimated_wait_minutes: 5,
+                last_called_number: null,
+              },
+              {
+                id: "svc-2",
+                name: "Crédits",
+                ticket_prefix: "B",
+                waiting: 7,
+                estimated_wait_minutes: 10,
+                last_called_number: null,
+              },
+            ],
+            generated_at: "2026-12-14T08:00:00Z",
+          },
+        })
+      )
+      // 3. Ancien contrat : service_id du service le plus chargé.
+      .mockResolvedValueOnce(
+        mockResponse({
+          success: true,
+          ticket_id: "t-10",
+          ticket_number: "B-001",
+          counter_name: "Guichet 1",
+        })
+      )
+      // 4. Détail du ticket attribué.
+      .mockResolvedValueOnce(
+        mockResponse({
+          success: true,
+          data: {
+            id: "t-10",
+            number: "B-001",
+            status: "called",
+            priority: "standard",
+            agency_id: "branch-1",
+            service_id: "svc-2",
+            created_at: "2026-12-14T08:00:00Z",
+            called_at: "2026-12-14T08:05:00Z",
+            counter_name: "Guichet 1",
+          },
+        })
+      );
+
+    const ticket = await apiService.callNextTicket("counter-1", []);
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const [, retryInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(JSON.parse(String(retryInit.body))).toEqual({
+      agency_id: "branch-1",
+      counter_id: "counter-1",
+      service_id: "svc-2",
+    });
+    expect(ticket.id).toBe("t-10");
+  });
 });
