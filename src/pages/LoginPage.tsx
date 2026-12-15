@@ -12,6 +12,7 @@ import { useAuthStore } from "../store/authStore";
 import { useOfflineStore } from "../store/offlineStore";
 import { API_HOST, IS_MOCK_MODE } from "../config/api";
 import { Eye, EyeOff, Lock, LogIn, Mail } from "lucide-react";
+import { LegalLinks } from "../components/ui/LegalLinks";
 import pkg from "../../package.json";
 
 const loginSchema = z.object({
@@ -205,6 +206,14 @@ export function LoginPage() {
           <p className="mt-10 text-center text-xs leading-relaxed text-text-muted lg:hidden">
             v{pkg.version} · {serverLine}
           </p>
+
+          {/* Pages légales publiques : accessibles avant même la connexion. */}
+          <div className="mt-6 border-t border-border-subtle pt-4 text-center">
+            <p className="mb-2 text-[11px] uppercase tracking-wider text-text-muted">
+              {t("legal.title")}
+            </p>
+            <LegalLinks className="justify-center" />
+          </div>
         </div>
       </div>
     </div>
