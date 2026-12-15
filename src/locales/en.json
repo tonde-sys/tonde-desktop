@@ -196,5 +196,12 @@
     "printTitle": "Your ticket",
     "printFooter": "Keep this ticket and show it at the counter when called.",
     "printScan": "Follow your turn: scan this code with the TONDE app."
+  },
+  "legal": {
+    "title": "Legal information",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "notice": "Legal notice",
+    "licenses": "Licenses"
   }
 }

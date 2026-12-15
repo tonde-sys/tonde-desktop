@@ -196,5 +196,12 @@
     "printTitle": "Votre ticket",
     "printFooter": "Gardez ce ticket : présentez-le au guichet appelé.",
     "printScan": "Suivez votre tour : scannez ce code avec l'application TONDE."
+  },
+  "legal": {
+    "title": "Informations légales",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d'utilisation",
+    "notice": "Mentions légales",
+    "licenses": "Licences"
   }
 }

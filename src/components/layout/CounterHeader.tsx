@@ -8,8 +8,18 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { useCounterStore } from "../../store/counterStore";
 import { useAppStore } from "../../store/app.store";
-import { MessageSquare, Pause, Play, Power, QrCode, Ticket, User } from "lucide-react";
+import {
+  MessageSquare,
+  Pause,
+  Play,
+  Power,
+  QrCode,
+  Scale,
+  Ticket,
+  User,
+} from "lucide-react";
 import { FeedbackPanel } from "../feedback/FeedbackPanel";
+import { LegalLinks } from "../ui/LegalLinks";
 
 interface CounterHeaderProps {
   onPause: () => void;
@@ -131,6 +141,21 @@ export function CounterHeader({ onPause, onLogout }: CounterHeaderProps) {
             <span className="kbd">P</span>
           </button>
         )}
+
+        {/* Les pages légales restent accessibles pendant le service, sans
+            quitter la file : un <details> natif suffit, pas de fenêtre Tauri. */}
+        <details className="relative">
+          <summary
+            className="btn-ghost text-sm flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden"
+            title={t("legal.title")}
+          >
+            <Scale size={14} />
+            <span className="hidden md:inline">{t("legal.title")}</span>
+          </summary>
+          <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-border-subtle bg-obsidian p-3 shadow-2xl">
+            <LegalLinks vertical />
+          </div>
+        </details>
 
         <button
           onClick={onLogout}

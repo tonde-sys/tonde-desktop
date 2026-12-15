@@ -8,5 +8,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     restoreMocks: true,
+    // Sur les postes lents, Vitest 5 fait expirer les forks parallèles avant
+    // que jsdom soit prêt. La suite reste courte : on préfère la fiabilité.
+    fileParallelism: false,
   },
 });
