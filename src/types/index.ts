@@ -184,7 +184,35 @@ export interface Queue {
    * Absent ou null = le backend ne l'expose pas encore : comportement inchangé.
    */
   slot_capacity?: SlotCapacity | null;
+  /**
+   * Créneau ouvert ou fermé (Lot B tâche 3 — récurrences renforcées).
+   * `true` par défaut (absent = ouvert) pour rester compatible avec les
+   * backends qui ne l'exposent pas encore.
+   * `false` = créneau non généré ou fermé par une règle de récurrence :
+   * l'agent voit pourquoi la file est vide sans pouvoir agir.
+   */
+  is_open?: boolean;
+  /**
+   * Raison de la fermeture fournie par le serveur (Lot B tâche 3).
+   * Ne jamais la deviner côté client : si absente, ne rien afficher.
+   *
+   * - `holiday`           : jour férié — aucun créneau généré ce jour
+   * - `exceptional_closure`: fermeture exceptionnelle de l'agence
+   * - `resource_absent`   : le professionnel assigné (tâche 1) est absent
+   * - `schedule`          : hors des horaires d'ouverture habituels
+   */
+  closure_reason?: SlotClosureReason | null;
 }
+
+/**
+ * Raisons pour lesquelles un créneau de service est fermé (Lot B tâche 3).
+ * Valeurs serveur — le poste ne les calcule jamais.
+ */
+export type SlotClosureReason =
+  | "holiday"
+  | "exceptional_closure"
+  | "resource_absent"
+  | "schedule";
 
 // ------ STATS AGENT ------
 
@@ -232,6 +260,9 @@ export interface QueueUpdatePayload {
   tickets: Ticket[];
   /** Capacité du créneau (Lot B tâche 2) — optionnel, absent sur anciens backends. */
   slot_capacity?: SlotCapacity | null;
+  /** Créneau ouvert/fermé et raison (Lot B tâche 3) — optionnel. */
+  is_open?: boolean;
+  closure_reason?: SlotClosureReason | null;
 }
 
 export interface CounterStatusPayload {

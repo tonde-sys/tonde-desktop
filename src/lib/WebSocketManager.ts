@@ -196,7 +196,14 @@ class WebSocketManager {
         const p = event.payload as QueueUpdatePayload;
         useQueueStore
           .getState()
-          .updateQueueFromWS(p.service_id, p.tickets, p.waiting_count, p.slot_capacity);
+          .updateQueueFromWS(
+            p.service_id,
+            p.tickets,
+            p.waiting_count,
+            p.slot_capacity,
+            p.is_open,
+            p.closure_reason,
+          );
         break;
       }
       case "COUNTER_QUEUE_CHANGED":
