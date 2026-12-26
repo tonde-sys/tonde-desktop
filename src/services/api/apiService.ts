@@ -16,6 +16,8 @@ import type {
   EmployeeRole,
   AgentStats,
   Resource,
+  Booking,
+  StaffBookingPayload,
 } from "../../types";
 import {
   API_BASE_URL,
@@ -44,11 +46,49 @@ export interface PaperTicket {
 
 export type PaperPriority = "standard" | "priority";
 
+/**
+ * Créneau disponible d'un service (Lot B tâche 5).
+ * Retourné par `GET /{org}/agencies/{agency}/services/{service}/slots?date=`.
+ */
+export interface SlotItem {
+  id: string;
+  service_id: string;
+  start: string;
+  end: string;
+  remaining: number;
+  available: boolean;
+}
+
 // ---- Mock Data ----
 
 const MOCK_BRANCH_ID = "branch-mock-001";
 const MOCK_BRANCH_NAME = "Agence Principale Bujumbura";
 const MOCK_USER_ID = "agent-mock-001";
+
+/** Créneaux disponibles pour les réservations staff (Lot B tâche 5). */
+interface MockSlot {
+  id: string;
+  service_id: string;
+  start: string;
+  end: string;
+  remaining: number;
+  available: boolean;
+}
+
+function todayAt(hour: number, minute = 0): string {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
+const MOCK_SLOTS: MockSlot[] = [
+  { id: "slot-001", service_id: "svc-001", start: todayAt(9), end: todayAt(9, 30), remaining: 3, available: true },
+  { id: "slot-002", service_id: "svc-001", start: todayAt(10), end: todayAt(10, 30), remaining: 1, available: true },
+  { id: "slot-003", service_id: "svc-001", start: todayAt(14), end: todayAt(14, 30), remaining: 0, available: false },
+];
+
+/** Réservations staff créées en session mock. */
+const mockBookings: Booking[] = [];
 
 const MOCK_SERVICES: Service[] = [
   { id: "svc-001", name: "Dépôts & Retraits", code: "DEP", branch_id: MOCK_BRANCH_ID, is_active: true },
@@ -474,6 +514,47 @@ const mockApi = {
   async getBranchStats(_branchId: string, _date: string): Promise<unknown> {
     await delay(200);
     return { total_served: 45, avg_wait_time: 8.2 };
+  },
+
+  // ---- Réservations staff (Lot B tâche 5) ----
+
+  async getSlots(serviceId: string): Promise<MockSlot[]> {
+    await delay(150);
+    return MOCK_SLOTS.filter((s) => s.service_id === serviceId);
+  },
+
+  async createStaffBooking(payload: StaffBookingPayload): Promise<Booking> {
+    await delay(300);
+    const slot = MOCK_SLOTS.find((s) => s.id === payload.slot_id);
+    if (!slot) throw new Error("Créneau introuvable");
+    if (!slot.available || slot.remaining <= 0) {
+      throw new Error("Ce créneau est complet — aucune place disponible");
+    }
+    // Vérifiation contact minimal : nom + (téléphone OU email)
+    const { name, phone, email } = payload.contact;
+    if (!name.trim()) throw new Error("Le nom du visiteur est requis");
+    if (!phone?.trim() && !email?.trim()) {
+      throw new Error("Un numéro de téléphone ou une adresse e-mail est requis");
+    }
+    // Consomme une place (simulation tâche 2 : pending bloque la place)
+    slot.remaining -= 1;
+    if (slot.remaining <= 0) slot.available = false;
+
+    const booking: Booking = {
+      id: `booking-${Date.now()}`,
+      slot_id: payload.slot_id,
+      service_id: payload.service_id,
+      service_name: MOCK_SERVICES.find((s) => s.id === payload.service_id)?.name,
+      branch_id: MOCK_BRANCH_ID,
+      status: "pending",
+      origin: "staff_created",
+      contact: payload.contact,
+      created_at: new Date().toISOString(),
+      slot_start: slot.start,
+      slot_end: slot.end,
+    };
+    mockBookings.push(booking);
+    return booking;
   },
 };
 
@@ -1866,6 +1947,50 @@ export const apiService = {
       501,
       "NOT_SUPPORTED"
     );
+  },
+
+  // ---- Réservations staff (Lot B tâche 5) ----
+
+  /**
+   * Liste les créneaux disponibles d'un service pour la date du jour.
+   * Utilisé par StaffBookingModal pour que l'agent choisisse un créneau.
+   */
+  async getSlots(serviceId: string, branchId: string): Promise<SlotItem[]> {
+    if (apiImpl) {
+      const slots = await (apiImpl as typeof mockApi).getSlots(serviceId);
+      return slots.map((s) => ({
+        id: s.id,
+        service_id: s.service_id,
+        start: s.start,
+        end: s.end,
+        remaining: s.remaining,
+        available: s.available,
+      }));
+    }
+    const context = requireApiContext();
+    const today = new Date().toISOString().slice(0, 10);
+    const data = await httpClient.get<SlotItem[]>(
+      `/${context.orgId}/agencies/${branchId}/services/${serviceId}/slots?date=${today}`
+    );
+    return data ?? [];
+  },
+
+  /**
+   * Crée une réservation `staff_created` pour un visiteur sans compte TONDE.
+   * L'identité de contact (nom + téléphone/email) est obligatoire.
+   * Les règles de capacité (tâche 2) s'appliquent côté backend.
+   */
+  async createStaffBooking(payload: StaffBookingPayload): Promise<Booking> {
+    if (apiImpl) return (apiImpl as typeof mockApi).createStaffBooking(payload);
+    const context = requireApiContext();
+    const data = await httpClient.post<Booking>(
+      `/${context.orgId}/agencies/${payload.service_id}/services/${payload.service_id}/slots/${payload.slot_id}/bookings`,
+      {
+        origin: "staff_created",
+        contact: payload.contact,
+      }
+    );
+    return data;
   },
 };
 

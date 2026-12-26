@@ -214,7 +214,71 @@ export type SlotClosureReason =
   | "resource_absent"
   | "schedule";
 
-// ------ STATS AGENT ------
+// ------ BOOKING (RDV) — Tâche 5 ------
+//
+// Un Booking est une réservation sur un créneau (Slot), distincte d'un Ticket
+// de file d'attente. Les deux concepts restent séparés dans le code.
+//
+// Origine de la réservation :
+// - `self_service`  : réservation autonome depuis l'app mobile visiteur
+// - `staff_created` : réservation enregistrée par un agent pour un visiteur
+//                    sans compte TONDE (téléphone, guichet, accueil)
+
+export type BookingOrigin = "self_service" | "staff_created";
+
+export type BookingStatus =
+  | "pending"      // en attente de confirmation — bloque temporairement une place
+  | "confirmed"    // confirmée — place définitivement consommée
+  | "cancelled"    // annulée (par le visiteur, l'agent, ou expiration pending)
+  | "completed";   // service rendu
+
+/**
+ * Identité de contact minimale d'un visiteur sans compte TONDE.
+ * Obligatoire pour les réservations `staff_created`.
+ * Ne crée jamais de compte TONDE automatiquement.
+ */
+export interface ContactInfo {
+  /** Nom complet du visiteur — requis. */
+  name: string;
+  /** Numéro de téléphone — requis (au moins un des deux : phone ou email). */
+  phone?: string;
+  /** Adresse e-mail — optionnelle. */
+  email?: string;
+}
+
+/**
+ * Réservation sur un créneau de service (Lot B tâche 5).
+ * Suit la machine à états §3 du guide Lot B.
+ */
+export interface Booking {
+  id: string;
+  slot_id: string;
+  service_id: string;
+  service_name?: string;
+  branch_id: string;
+  status: BookingStatus;
+  origin: BookingOrigin;
+  /** Présent uniquement si `origin === "self_service"` et visiteur authentifié. */
+  user_id?: string;
+  /** Présent uniquement si `origin === "staff_created"`. */
+  contact?: ContactInfo;
+  created_at: string;
+  confirmed_at?: string;
+  cancelled_at?: string;
+  cancellation_reason?: string;
+  /** Créneau associé — fourni à la création, optionnel après. */
+  slot_start?: string;
+  slot_end?: string;
+}
+
+/**
+ * Données nécessaires pour créer une réservation `staff_created`.
+ */
+export interface StaffBookingPayload {
+  slot_id: string;
+  service_id: string;
+  contact: ContactInfo;
+}
 
 export interface AgentStats {
   agent_id: string;
