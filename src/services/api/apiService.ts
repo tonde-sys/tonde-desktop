@@ -406,14 +406,30 @@ const mockApi = {
         };
       }
 
+      // Tâche 3 — Récurrences renforcées : on simule deux cas de fermeture.
+      // svc-002 "Virements" → fermé pour jour férié (aucun créneau généré).
+      // svc-003 "Change"    → fermé pour absence du professionnel (tâche 1).
+      // svc-001 "Dépôts"    → ouvert normalement.
+      let isOpen = true;
+      let closureReason: Queue["closure_reason"] = null;
+      if (service.id === "svc-002") {
+        isOpen = false;
+        closureReason = "holiday";
+      } else if (service.id === "svc-003") {
+        isOpen = false;
+        closureReason = "resource_absent";
+      }
+
       return {
         service_id: service.id,
         service_name: service.name,
-        waiting_count: waitingCount,
+        waiting_count: isOpen ? waitingCount : 0,
         called_count: serviceTickets.filter((t) => t.status === "CALLED")
           .length,
-        tickets: serviceTickets,
+        tickets: isOpen ? serviceTickets : [],
         slot_capacity: slotCapacity,
+        is_open: isOpen,
+        closure_reason: closureReason,
       };
     });
   },
@@ -975,6 +991,12 @@ interface BackendDisplay {
       confirmed_count: number;
       available: boolean;
     } | null;
+    /**
+     * Créneau ouvert/fermé et raison (Lot B tâche 3 — récurrences renforcées).
+     * Absent = ouvert (rétrocompatibilité avec anciens backends).
+     */
+    is_open?: boolean;
+    closure_reason?: string | null;
   }>;
   generated_at: string;
 }
@@ -1773,6 +1795,10 @@ export const apiService = {
       tickets: [],
       // Capacité pending (Lot B tâche 2) : recopie sans inventer de valeur.
       slot_capacity: service.slot_capacity ?? null,
+      // Récurrences renforcées (Lot B tâche 3) : recopie sans inventer.
+      // Absent = ouvert par défaut (rétrocompat anciens backends).
+      is_open: service.is_open ?? true,
+      closure_reason: (service.closure_reason ?? null) as Queue["closure_reason"],
     }));
   },
 

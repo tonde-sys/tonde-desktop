@@ -104,7 +104,14 @@
     "title": "File d'attente",
     "full": "Complet",
     "pendingShort": "en attente",
-    "pendingBlocking": "{{count}} réservation(s) en attente bloquent temporairement une place"
+    "pendingBlocking": "{{count}} réservation(s) en attente bloquent temporairement une place",
+    "closed": "Fermé",
+    "closureReason": {
+      "holiday": "Jour férié — aucun créneau généré",
+      "exceptional_closure": "Fermeture exceptionnelle de l'agence",
+      "resource_absent": "Professionnel absent",
+      "schedule": "Hors horaires d'ouverture"
+    }
   },
   "status": {
     "connected": "Connecté",

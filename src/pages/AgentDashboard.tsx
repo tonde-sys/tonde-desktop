@@ -35,13 +35,59 @@ import {
   FileWarning,
   X,
   ShieldCheck,
+  CalendarOff,
+  UserRoundX,
+  Building2,
+  Timer,
 } from "lucide-react";
+import type { SlotClosureReason } from "../types";
 
 /** Heure locale « 19:30 » d'une échéance serveur ; vide si illisible. */
 function formatClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Bannière affichée dans la colonne de file quand un créneau est fermé
+ * par une règle de récurrence (Lot B tâche 3).
+ * Visible uniquement si le serveur fournit `is_open: false` — le poste ne
+ * devine jamais la raison.
+ */
+function ClosureBanner({ reason, serviceName }: { reason: SlotClosureReason | null | undefined; serviceName: string }) {
+  const { t } = useTranslation();
+
+  const config: Record<SlotClosureReason, { icon: React.ReactNode; labelKey: string }> = {
+    holiday: {
+      icon: <CalendarOff size={13} />,
+      labelKey: "queue.closureReason.holiday",
+    },
+    exceptional_closure: {
+      icon: <Building2 size={13} />,
+      labelKey: "queue.closureReason.exceptional_closure",
+    },
+    resource_absent: {
+      icon: <UserRoundX size={13} />,
+      labelKey: "queue.closureReason.resource_absent",
+    },
+    schedule: {
+      icon: <Timer size={13} />,
+      labelKey: "queue.closureReason.schedule",
+    },
+  };
+
+  const entry = reason ? config[reason] : null;
+
+  return (
+    <div className="mx-3 mt-2 mb-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn
+      bg-rose/10 border border-rose/30 text-rose text-[11px] font-medium">
+      {entry ? entry.icon : <CalendarOff size={13} />}
+      <span>
+        {serviceName} — {entry ? t(entry.labelKey) : t("queue.closed")}
+      </span>
+    </div>
+  );
 }
 
 export function AgentDashboard() {
@@ -156,10 +202,9 @@ export function AgentDashboard() {
     serviceIds.length > 0
       ? queues.filter((q) => serviceIds.includes(q.service_id))
       : queues;
-  const totalWaiting = relevantQueues.reduce(
-    (sum, q) => sum + q.waiting_count,
-    0
-  );
+  const totalWaiting = relevantQueues
+    .filter((q) => q.is_open !== false)
+    .reduce((sum, q) => sum + q.waiting_count, 0);
 
   const handleCallNext = () => {
     if (!myCounter || myCounter.status !== "OPEN" || currentTicket) return;
@@ -438,10 +483,23 @@ export function AgentDashboard() {
             </p>
           </div>
 
+          {/* Bannières de fermeture pour les créneaux fermés (Lot B tâche 3) */}
+          {relevantQueues
+            .filter((q) => q.is_open === false)
+            .map((q) => (
+              <ClosureBanner
+                key={q.service_id}
+                reason={q.closure_reason}
+                serviceName={q.service_name}
+              />
+            ))}
+
           {/* Liste des files — tickets nominatifs en mode mock,
               synthèse par service avec le backend réel */}
           <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
-            {relevantQueues.map((queue) => {
+            {relevantQueues
+              .filter((q) => q.is_open !== false)
+              .map((queue) => {
               const waitingTickets = queue.tickets.filter(
                 (t) => t.status === "WAITING"
               );
