@@ -383,6 +383,20 @@ export interface SyncQueueItem {
   status: SyncStatus;
   retry_count: number;
   error?: string;
+  /**
+   * Clé d'idempotence (Lot B tâche 6).
+   * Générée UNE FOIS à la création de l'item, jamais régénérée au retry.
+   * Envoyée dans le header `Idempotency-Key` : le backend rejette un
+   * doublon avec la même clé → pas de double réservation/action.
+   */
+  idempotency_key?: string;
+  /**
+   * Identité de l'agent qui a créé l'action (audit / journalisation).
+   * Distinct de `payload.user_id` qui est l'identifiant métier :
+   * `actor_id` est l'identifiant de session au moment de la création.
+   */
+  actor_id?: string;
+  actor_name?: string;
 }
 
 // ------ AUTH ------
@@ -398,6 +412,12 @@ export interface AuthUser {
   token: string;
   refresh_token?: string;
   token_expires_at: string;
+  /**
+   * Fuseau horaire IANA de l'agence (Lot B tâche 6).
+   * Ex. "Africa/Bujumbura". Absent si le backend ne le fournit pas encore.
+   * Utilisé pour afficher les horaires de créneaux dans le bon fuseau.
+   */
+  branch_timezone?: string;
 }
 
 export interface LoginCredentials {
