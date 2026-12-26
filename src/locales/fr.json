@@ -213,5 +213,38 @@
     "terms": "Conditions d'utilisation",
     "notice": "Mentions légales",
     "licenses": "Licences"
+  },
+  "staffBooking": {
+    "button": "Réservation",
+    "title": "Réservation pour un visiteur",
+    "subtitle": "Enregistrement par l'agent — visiteur sans compte TONDE",
+    "steps": {
+      "service": "Service",
+      "slot": "Créneau",
+      "contact": "Contact",
+      "confirm": "Confirmation"
+    },
+    "back": "Retour",
+    "next": "Suivant",
+    "confirm": "Confirmer la réservation",
+    "noService": "Aucun service disponible",
+    "pickSlot": "Créneaux disponibles — {{service}}",
+    "noSlot": "Aucun créneau disponible aujourd'hui",
+    "placesLeft": "{{count}} place(s)",
+    "slotFull": "Complet",
+    "contactHint": "Identité du visiteur — au moins un numéro de téléphone ou un e-mail est requis",
+    "contact": {
+      "name": "Nom complet",
+      "namePlaceholder": "Prénom NOM",
+      "phone": "Téléphone",
+      "email": "E-mail (optionnel)"
+    },
+    "recap": {
+      "service": "Service",
+      "slot": "Créneau",
+      "origin": "Origine"
+    },
+    "success": "Réservation enregistrée",
+    "newBooking": "Nouvelle réservation"
   }
 }

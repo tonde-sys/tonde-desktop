@@ -11,6 +11,7 @@ import { ShortcutsHelp } from "../components/shortcuts/ShortcutsHelp";
 import { TransferModal } from "../components/ticket/TransferModal";
 import { TicketLookupModal } from "../components/ticket/TicketLookupModal";
 import { PaperTicketModal } from "../components/ticket/PaperTicketModal";
+import { StaffBookingModal } from "../components/ticket/StaffBookingModal";
 import { useAppStore } from "../store/app.store";
 import { useCounterStore } from "../store/counterStore";
 import { useTicketStore } from "../store/ticketStore";
@@ -39,6 +40,7 @@ import {
   UserRoundX,
   Building2,
   Timer,
+  CalendarClock,
 } from "lucide-react";
 import type { SlotClosureReason } from "../types";
 
@@ -119,6 +121,7 @@ export function AgentDashboard() {
     openLookupModal,
     openShortcutsHelp,
     closeAllDialogs,
+    openStaffBookingModal,
   } = useAppStore();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -193,6 +196,7 @@ export function AgentDashboard() {
     onOpenLookup: openLookupModal,
     onOpenHelp: openShortcutsHelp,
     onCloseDialog: closeAllDialogs,
+    onOpenStaffBooking: openStaffBookingModal,
   });
 
   const serviceIds = myCounter?.service_ids ?? [];
@@ -468,6 +472,15 @@ export function AgentDashboard() {
               {!isOnline && (
                 <p className="text-amber text-xs">{t("ticket.callOffline")}</p>
               )}
+              {/* Réservation staff (Lot B tâche 5) */}
+              <button
+                onClick={openStaffBookingModal}
+                className="btn-ghost border border-border-subtle flex items-center gap-2 text-sm"
+              >
+                <CalendarClock size={16} />
+                {t("staffBooking.button")}
+                <span className="kbd">B</span>
+              </button>
             </>
           )}
         </div>
@@ -675,6 +688,8 @@ export function AgentDashboard() {
       <TicketLookupModal />
       {/* Modale ticket papier (accueil) */}
       <PaperTicketModal />
+      {/* Modale réservation staff (Lot B tâche 5) */}
+      <StaffBookingModal />
     </AgentLayout>
   );
 }

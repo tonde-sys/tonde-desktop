@@ -213,5 +213,38 @@
     "terms": "Terms of use",
     "notice": "Legal notice",
     "licenses": "Licenses"
+  },
+  "staffBooking": {
+    "button": "Booking",
+    "title": "Book for a visitor",
+    "subtitle": "Staff-created booking — visitor without a TONDE account",
+    "steps": {
+      "service": "Service",
+      "slot": "Slot",
+      "contact": "Contact",
+      "confirm": "Confirm"
+    },
+    "back": "Back",
+    "next": "Next",
+    "confirm": "Confirm booking",
+    "noService": "No service available",
+    "pickSlot": "Available slots — {{service}}",
+    "noSlot": "No slots available today",
+    "placesLeft": "{{count}} left",
+    "slotFull": "Full",
+    "contactHint": "Visitor identity — a phone number or email is required",
+    "contact": {
+      "name": "Full name",
+      "namePlaceholder": "First LAST",
+      "phone": "Phone",
+      "email": "Email (optional)"
+    },
+    "recap": {
+      "service": "Service",
+      "slot": "Slot",
+      "origin": "Origin"
+    },
+    "success": "Booking recorded",
+    "newBooking": "New booking"
   }
 }
