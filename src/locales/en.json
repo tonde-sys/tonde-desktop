@@ -101,7 +101,10 @@
     "waiting_one": "1 waiting",
     "waiting_other": "{{count}} waiting",
     "empty": "Queue empty",
-    "title": "Queue"
+    "title": "Queue",
+    "full": "Full",
+    "pendingShort": "pending",
+    "pendingBlocking": "{{count}} pending reservation(s) temporarily holding a spot"
   },
   "status": {
     "connected": "Connected",

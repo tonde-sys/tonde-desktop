@@ -445,6 +445,12 @@ export function AgentDashboard() {
               const waitingTickets = queue.tickets.filter(
                 (t) => t.status === "WAITING"
               );
+              const cap = queue.slot_capacity;
+              // Créneau plein : pending + confirmed ont atteint la capacité.
+              const isFull = cap != null && !cap.available;
+              // Afficher le décompte pending seulement si > 0 et créneau limité.
+              const showPending =
+                cap != null && cap.capacity != null && cap.pending_count > 0;
 
               if (waitingTickets.length === 0) {
                 return (
@@ -462,9 +468,24 @@ export function AgentDashboard() {
                         </span>
                       )}
                     </div>
-                    <span className="font-mono font-semibold text-cyan text-sm">
-                      {queue.waiting_count}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {showPending && (
+                        <span
+                          className="text-[10px] px-1.5 py-0.5 rounded-full border bg-amber/10 text-amber border-amber/40"
+                          title={t("queue.pendingBlocking", { count: cap!.pending_count })}
+                        >
+                          {cap!.pending_count} {t("queue.pendingShort")}
+                        </span>
+                      )}
+                      {isFull && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-rose/10 text-rose border-rose/30">
+                          {t("queue.full")}
+                        </span>
+                      )}
+                      <span className="font-mono font-semibold text-cyan text-sm">
+                        {queue.waiting_count}
+                      </span>
+                    </div>
                   </div>
                 );
               }
@@ -482,11 +503,27 @@ export function AgentDashboard() {
                       {formatTicketNumber(ticket.number)}
                     </span>
                   </div>
-                  {ticket.priority > 0 && (
-                    <span className="text-amber text-xs font-medium">
-                      {t("ticket.priority")}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {ticket.priority > 0 && (
+                      <span className="text-amber text-xs font-medium">
+                        {t("ticket.priority")}
+                      </span>
+                    )}
+                    {/* Badge créneau plein sur le premier ticket de la liste */}
+                    {i === 0 && isFull && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-rose/10 text-rose border-rose/30">
+                        {t("queue.full")}
+                      </span>
+                    )}
+                    {i === 0 && showPending && (
+                      <span
+                        className="text-[10px] px-1.5 py-0.5 rounded-full border bg-amber/10 text-amber border-amber/40"
+                        title={t("queue.pendingBlocking", { count: cap!.pending_count })}
+                      >
+                        {cap!.pending_count}p
+                      </span>
+                    )}
+                  </div>
                 </div>
               ));
             })}

@@ -378,13 +378,44 @@ const mockApi = {
 
   async getQueues(_branchId: string): Promise<Queue[]> {
     await delay(200);
-    return MOCK_SERVICES.map(service => ({
-      service_id: service.id,
-      service_name: service.name,
-      waiting_count: mockTickets.filter(t => t.service_id === service.id && t.status === "WAITING").length,
-      called_count: mockTickets.filter(t => t.service_id === service.id && t.status === "CALLED").length,
-      tickets: mockTickets.filter(t => t.service_id === service.id),
-    }));
+    return MOCK_SERVICES.map((service) => {
+      const serviceTickets = mockTickets.filter(
+        (t) => t.service_id === service.id
+      );
+      const waitingCount = serviceTickets.filter(
+        (t) => t.status === "WAITING"
+      ).length;
+
+      // Tâche 2 — Capacité pending : le service "Change" (svc-003) a une
+      // capacité limitée à 2 places pour illustrer le blocage par pending.
+      // Les autres services sont à capacité illimitée (null).
+      let slotCapacity: Queue["slot_capacity"] = null;
+      if (service.id === "svc-003") {
+        const capacity = 2;
+        const confirmedCount = serviceTickets.filter(
+          (t) => t.status === "PROCESSING" || t.status === "CALLED"
+        ).length;
+        // On simule 1 réservation pending sur ce service.
+        const pendingCount = 1;
+        const occupied = confirmedCount + pendingCount;
+        slotCapacity = {
+          capacity,
+          pending_count: pendingCount,
+          confirmed_count: confirmedCount,
+          available: occupied < capacity,
+        };
+      }
+
+      return {
+        service_id: service.id,
+        service_name: service.name,
+        waiting_count: waitingCount,
+        called_count: serviceTickets.filter((t) => t.status === "CALLED")
+          .length,
+        tickets: serviceTickets,
+        slot_capacity: slotCapacity,
+      };
+    });
   },
 
   async getServices(_branchId: string): Promise<Service[]> {
@@ -932,6 +963,18 @@ interface BackendDisplay {
     waiting: number;
     estimated_wait_minutes: number | null;
     last_called_number: string | null;
+    /**
+     * Capacité du créneau (Lot B tâche 2) — optionnel, absent sur anciens backends.
+     * pending_count : réservations en attente bloquant temporairement une place.
+     * confirmed_count : places définitivement consommées.
+     * available : false = créneau plein (pending + confirmed >= capacity).
+     */
+    slot_capacity?: {
+      capacity: number | null;
+      pending_count: number;
+      confirmed_count: number;
+      available: boolean;
+    } | null;
   }>;
   generated_at: string;
 }
@@ -1728,6 +1771,8 @@ export const apiService = {
       last_called_number: service.last_called_number ?? undefined,
       estimated_wait_minutes: service.estimated_wait_minutes ?? undefined,
       tickets: [],
+      // Capacité pending (Lot B tâche 2) : recopie sans inventer de valeur.
+      slot_capacity: service.slot_capacity ?? null,
     }));
   },
 
