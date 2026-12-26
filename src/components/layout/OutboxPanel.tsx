@@ -81,6 +81,17 @@ export function OutboxPanel() {
                       {item.status === "FAILED" &&
                         ` · ${t("outbox.attempts", { count: item.retry_count })}`}
                     </p>
+                    {/* Journalisation (Lot B tâche 6) : agent + clé idempotence */}
+                    {item.actor_name && (
+                      <p className="mt-0.5 text-[10px] text-text-muted">
+                        {item.actor_name}
+                        {item.idempotency_key && (
+                          <span className="ml-1 font-mono opacity-50">
+                            #{item.idempotency_key.slice(0, 8)}
+                          </span>
+                        )}
+                      </p>
+                    )}
                     {item.status === "FAILED" && item.error && (
                       <p className="mt-1 break-words text-[11px] text-rose">
                         {item.error}

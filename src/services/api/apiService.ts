@@ -28,6 +28,7 @@ import {
   TONDE_ORG_ID,
 } from "../../config/api";
 import { appFetch } from "./nativeFetch";
+import { nanoid } from "nanoid";
 
 // ---- Ticket papier (accueil / borne) ----
 
@@ -688,6 +689,8 @@ class ApiClient {
   private refreshHandler: RefreshHandler | null = null;
   private unauthorizedHandler: UnauthorizedHandler | null = null;
   private refreshPromise: Promise<string | null> | null = null;
+  /** Clé d'idempotence pour l'appel en cours (Lot B tâche 6). */
+  private idempotencyKey: string | null = null;
 
   setToken(token: string): void {
     this.token = token;
@@ -695,6 +698,18 @@ class ApiClient {
 
   clearToken(): void {
     this.token = null;
+  }
+
+  /**
+   * Positionne une clé d'idempotence pour le PROCHAIN appel uniquement.
+   * À appeler juste avant l'appel, puis `clearIdempotencyKey` après.
+   */
+  setIdempotencyKey(key: string): void {
+    this.idempotencyKey = key;
+  }
+
+  clearIdempotencyKey(): void {
+    this.idempotencyKey = null;
   }
 
   setRefreshHandler(handler: RefreshHandler | null): void {
@@ -728,12 +743,17 @@ class ApiClient {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
+    // Lot B tâche 6 — Idempotence : le header est injecté si une clé a été
+    // positionnée pour cet appel. Il est consommé une seule fois.
+    const idempotencyKey = this.idempotencyKey;
+
     try {
       return await appFetch(`${API_BASE_URL}${API_PREFIX}${path}`, {
         method,
         headers: {
           "Content-Type": "application/json",
           ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
@@ -1979,18 +1999,26 @@ export const apiService = {
    * Crée une réservation `staff_created` pour un visiteur sans compte TONDE.
    * L'identité de contact (nom + téléphone/email) est obligatoire.
    * Les règles de capacité (tâche 2) s'appliquent côté backend.
+   * Une clé d'idempotence est générée et envoyée : une double soumission
+   * avec la même clé ne crée qu'une seule réservation (Lot B tâche 6).
    */
   async createStaffBooking(payload: StaffBookingPayload): Promise<Booking> {
     if (apiImpl) return (apiImpl as typeof mockApi).createStaffBooking(payload);
     const context = requireApiContext();
-    const data = await httpClient.post<Booking>(
-      `/${context.orgId}/agencies/${payload.service_id}/services/${payload.service_id}/slots/${payload.slot_id}/bookings`,
-      {
-        origin: "staff_created",
-        contact: payload.contact,
-      }
-    );
-    return data;
+    // Clé unique par tentative de création — pas de risque de doublon.
+    httpClient.setIdempotencyKey(nanoid());
+    try {
+      const data = await httpClient.post<Booking>(
+        `/${context.orgId}/agencies/${payload.service_id}/services/${payload.service_id}/slots/${payload.slot_id}/bookings`,
+        {
+          origin: "staff_created",
+          contact: payload.contact,
+        }
+      );
+      return data;
+    } finally {
+      httpClient.clearIdempotencyKey();
+    }
   },
 };
 

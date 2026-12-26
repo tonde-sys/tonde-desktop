@@ -16,6 +16,7 @@ import { useQueueStore } from "../../store/queueStore";
 import { useAuthStore } from "../../store/authStore";
 import { apiService, type SlotItem } from "../../services/api/apiService";
 import type { ContactInfo } from "../../types";
+import { formatInBranchTz } from "../../utils/timezone";
 
 // ---- Validation Zod ----
 const contactSchema = z
@@ -45,6 +46,7 @@ function StaffBookingDialog() {
   const close = useAppStore((s) => s.closeStaffBookingModal);
   const services = useQueueStore((s) => s.services);
   const branchId = useAuthStore((s) => s.user?.branch_id ?? "");
+  const branchTz = useAuthStore((s) => s.user?.branch_timezone ?? null);
 
   const [step, setStep] = useState<Step>("service");
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
@@ -141,7 +143,7 @@ function StaffBookingDialog() {
   const selectedService = services.find((s) => s.id === selectedServiceId);
 
   const formatSlotTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    formatInBranchTz(iso, branchTz) || new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   return (
     <div
