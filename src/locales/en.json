@@ -1,0 +1,207 @@
+{
+  "app": {
+    "name": "TONDE",
+    "tagline": "Smart queue management"
+  },
+  "auth": {
+    "login": "Login",
+    "logout": "Logout",
+    "email": "Email address",
+    "password": "Password",
+    "loginButton": "Sign in",
+    "loggingIn": "Signing in...",
+    "wakingServer": "Waking the TONDE server...",
+    "offlineNotice": "No Internet connection. Sign-in will resume automatically when the network returns.",
+    "server": "Server: {{host}}",
+    "coldStart": "First call: the server may take ~30 s to wake up",
+    "mockServer": "Local demo mode — simulated API",
+    "errors": {
+      "invalidCredentials": "Invalid email or password",
+      "networkError": "Cannot reach the server"
+    }
+  },
+  "counter": {
+    "select": "Select my counter",
+    "hello": "Hello {{name}}, select your counter",
+    "none": "No counter available for this branch",
+    "open": "Open counter",
+    "close": "Close counter",
+    "pause": "Pause",
+    "resume": "Resume",
+    "pausedHint": "No more customers are called at this counter.",
+    "pausedUntil": "Resume expected at {{time}}",
+    "assigned": "Assigned",
+    "notAssigned": "Assigned to another counter",
+    "status": {
+      "open": "Open",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "setup": {
+      "title": "Set up this device",
+      "description": "Enter the organization and branch this device belongs to",
+      "hint": "These identifiers are provided by your TONDE administrator",
+      "orgId": "Organization ID",
+      "branchId": "Branch ID",
+      "save": "Save",
+      "change": "Change branch",
+      "invalid": "Both identifiers are required"
+    }
+  },
+  "ticket": {
+    "callNext": "Call next",
+    "startServing": "Start serving",
+    "recall": "Recall",
+    "recallsLeft": "{{count}} recalls left",
+    "markAbsent": "Absent",
+    "absentIn": "Absent ({{seconds}}s)",
+    "absentGrace": "Button unlocks in {{seconds}}s — the client was just called",
+    "markIncomplete": "Incomplete file",
+    "transfer": "Transfer",
+    "complete": "Done",
+    "priority": "Priority",
+    "emergency": "Emergency",
+    "requestedPriority": "Requested priority",
+    "approvePriority": "Approve",
+    "rejectPriority": "Reject",
+    "assignPriority": "Assign priority",
+    "requeue": "Return to queue",
+    "requeueShort": "Requeue",
+    "closeTicket": "Close",
+    "heldTickets": "Held tickets",
+    "recoveryUntil": "until {{time}}",
+    "recoveryClosed": "Can't resume",
+    "lookupButton": "Ticket / QR",
+    "lookupTitle": "Find or scan a ticket",
+    "lookupPlaceholder": "QR token or ticket ID…",
+    "lookupNotFound": "Ticket not found or expired",
+    "search": "Search",
+    "noTicket": "No tickets waiting",
+    "callOffline": "Calling is unavailable offline — finish the current ticket",
+    "currentTicket": "Current ticket",
+    "nextTicket": "Next ticket",
+    "transferTitle": "Transfer ticket",
+    "transferSubtitle": "Choose the destination service for {{number}}",
+    "noTransferTarget": "No other service available",
+    "status": {
+      "waiting": "Waiting",
+      "called": "Called",
+      "serving": "Serving",
+      "processing": "Serving",
+      "incomplete": "Incomplete",
+      "done": "Done",
+      "completed": "Done",
+      "absent": "Absent",
+      "transferred": "Transferred",
+      "cancelled": "Cancelled"
+    }
+  },
+  "queue": {
+    "waiting": "{{count}} waiting",
+    "waiting_one": "1 waiting",
+    "waiting_other": "{{count}} waiting",
+    "empty": "Queue empty",
+    "title": "Queue"
+  },
+  "status": {
+    "connected": "Connected",
+    "reconnecting": "Reconnecting...",
+    "offline": "Offline — last known state",
+    "lastUpdated": "data received at {{time}}"
+  },
+  "outbox": {
+    "title": "Offline actions",
+    "pending": "{{count}} pending",
+    "failed": "{{count}} failed",
+    "attempts": "{{count}} attempt(s)",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "actions": {
+      "CALL_TICKET": "Ticket call",
+      "START_SERVING": "Service start",
+      "RECALL_TICKET": "Ticket recall",
+      "MARK_ABSENT": "Customer absent",
+      "MARK_INCOMPLETE": "Incomplete file",
+      "COMPLETE_TICKET": "Ticket completed",
+      "TRANSFER_TICKET": "Ticket transfer",
+      "PAUSE_COUNTER": "Counter pause",
+      "RESUME_COUNTER": "Counter resume",
+      "OPEN_COUNTER": "Counter open",
+      "CLOSE_COUNTER": "Counter close"
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "callNext": "Call next ticket",
+    "complete": "Complete ticket",
+    "markAbsent": "Mark absent",
+    "markIncomplete": "Mark incomplete",
+    "lookupTicket": "Find / Scan ticket",
+    "transfer": "Transfer ticket",
+    "pause": "Pause / Resume",
+    "recall": "Recall",
+    "help": "Shortcuts help",
+    "logout": "Log out"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "select": "select",
+    "enter": "Enter",
+    "escape": "Escape"
+  },
+  "errors": {
+    "callNextFailed": "Failed to call ticket",
+    "markAbsentFailed": "Action failed",
+    "transferFailed": "Transfer failed",
+    "generic": "An error occurred"
+  },
+  "stats": {
+    "title": "Today's stats",
+    "served": "Served",
+    "absent": "Absent",
+    "transferred": "Transferred",
+    "avgTime": "Avg time"
+  },
+  "update": {
+    "availableTitle": "Update {{version}} available",
+    "availableHint": "Install it when no ticket is being served. The app will restart.",
+    "install": "Install",
+    "later": "Later",
+    "installingTitle": "Installing",
+    "installingHint": "Downloading… {{progress}}%",
+    "errorTitle": "Update failed",
+    "errorHint": "Check the workstation connection and try again.",
+    "retry": "Retry"
+  },
+  "paper": {
+    "button": "Paper ticket",
+    "title": "Issue a paper ticket",
+    "subtitle": "For clients without a smartphone or network: they join the same queue as mobile tickets.",
+    "service": "Service",
+    "priority": "Requested priority",
+    "priorityStandard": "Standard",
+    "priorityPriority": "Priority (confirmed at the counter)",
+    "issue": "Issue ticket",
+    "issuing": "Issuing…",
+    "print": "Print",
+    "another": "New ticket",
+    "position": "Position {{position}} of {{total}}",
+    "wait": "Estimated wait: ~{{minutes}} min",
+    "claimHint": "The client can scan this QR with the TONDE app to follow their turn on their phone.",
+    "offline": "Cannot issue offline: the number must come from the server to keep the queue order.",
+    "noService": "No service available in this branch.",
+    "error": "Issuing failed: {{message}}",
+    "printTitle": "Your ticket",
+    "printFooter": "Keep this ticket and show it at the counter when called.",
+    "printScan": "Follow your turn: scan this code with the TONDE app."
+  },
+  "legal": {
+    "title": "Legal information",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "notice": "Legal notice",
+    "licenses": "Licenses"
+  }
+}

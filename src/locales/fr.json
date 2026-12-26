@@ -1,0 +1,207 @@
+{
+  "app": {
+    "name": "TONDE",
+    "tagline": "File d'attente intelligente"
+  },
+  "auth": {
+    "login": "Connexion",
+    "logout": "Déconnexion",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "loginButton": "Se connecter",
+    "loggingIn": "Connexion...",
+    "wakingServer": "Réveil du serveur TONDE...",
+    "offlineNotice": "Aucune connexion Internet. La connexion se fera automatiquement dès le retour du réseau.",
+    "server": "Serveur : {{host}}",
+    "coldStart": "Premier appel : le réveil du serveur peut prendre ~30 s",
+    "mockServer": "Mode démo local — API simulée",
+    "errors": {
+      "invalidCredentials": "Email ou mot de passe incorrect",
+      "networkError": "Impossible de joindre le serveur"
+    }
+  },
+  "counter": {
+    "select": "Choisir mon guichet",
+    "hello": "Bonjour {{name}}, sélectionnez votre poste",
+    "none": "Aucun guichet disponible pour cette agence",
+    "open": "Ouvrir le guichet",
+    "close": "Fermer le guichet",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "pausedHint": "Les clients ne sont plus appelés sur ce guichet.",
+    "pausedUntil": "Reprise annoncée à {{time}}",
+    "assigned": "Attribué",
+    "notAssigned": "Attribué à un autre poste",
+    "status": {
+      "open": "Ouvert",
+      "paused": "En pause",
+      "closed": "Fermé"
+    },
+    "setup": {
+      "title": "Configurer le poste",
+      "description": "Renseignez l'organisation et l'agence à laquelle ce poste est rattaché",
+      "hint": "Ces identifiants sont fournis par votre administrateur TONDE",
+      "orgId": "Identifiant de l'organisation",
+      "branchId": "Identifiant de l'agence",
+      "save": "Enregistrer",
+      "change": "Changer d'agence",
+      "invalid": "Les deux identifiants sont requis"
+    }
+  },
+  "ticket": {
+    "callNext": "Appeler suivant",
+    "startServing": "Démarrer le service",
+    "recall": "Rappeler",
+    "recallsLeft": "{{count}} relances restantes",
+    "markAbsent": "Absent",
+    "absentIn": "Absent ({{seconds}} s)",
+    "absentGrace": "Le bouton s'ouvre dans {{seconds}} s — le client vient d'être appelé",
+    "markIncomplete": "Dossier incomplet",
+    "transfer": "Transférer",
+    "complete": "Terminer",
+    "priority": "Priorité",
+    "emergency": "Urgence",
+    "requestedPriority": "Priorité demandée",
+    "approvePriority": "Confirmer",
+    "rejectPriority": "Refuser",
+    "assignPriority": "Attribuer une priorité",
+    "requeue": "Remettre en file",
+    "requeueShort": "En file",
+    "closeTicket": "Clôturer",
+    "heldTickets": "Tickets en suspens",
+    "recoveryUntil": "jusqu'à {{time}}",
+    "recoveryClosed": "Reprise impossible",
+    "lookupButton": "Ticket / QR",
+    "lookupTitle": "Rechercher ou scanner un ticket",
+    "lookupPlaceholder": "Code QR ou identifiant du ticket…",
+    "lookupNotFound": "Ticket introuvable ou expiré",
+    "search": "Chercher",
+    "noTicket": "Aucun ticket en attente",
+    "callOffline": "Appel indisponible hors ligne — terminez le ticket en cours",
+    "currentTicket": "Ticket en cours",
+    "nextTicket": "Prochain ticket",
+    "transferTitle": "Transférer le ticket",
+    "transferSubtitle": "Choisir le service de destination pour {{number}}",
+    "noTransferTarget": "Aucun autre service disponible",
+    "status": {
+      "waiting": "En attente",
+      "called": "Appelé",
+      "serving": "En service",
+      "processing": "En service",
+      "incomplete": "Incomplet",
+      "done": "Terminé",
+      "completed": "Terminé",
+      "absent": "Absent",
+      "transferred": "Transféré",
+      "cancelled": "Annulé"
+    }
+  },
+  "queue": {
+    "waiting": "{{count}} en attente",
+    "waiting_one": "1 en attente",
+    "waiting_other": "{{count}} en attente",
+    "empty": "File vide",
+    "title": "File d'attente"
+  },
+  "status": {
+    "connected": "Connecté",
+    "reconnecting": "Reconnexion...",
+    "offline": "Hors ligne — dernier état affiché",
+    "lastUpdated": "données reçues à {{time}}"
+  },
+  "outbox": {
+    "title": "Actions hors ligne",
+    "pending": "{{count}} en attente",
+    "failed": "{{count}} en échec",
+    "attempts": "{{count}} tentative(s)",
+    "retry": "Réessayer",
+    "dismiss": "Ignorer",
+    "actions": {
+      "CALL_TICKET": "Appel de ticket",
+      "START_SERVING": "Début de service",
+      "RECALL_TICKET": "Rappel de ticket",
+      "MARK_ABSENT": "Client absent",
+      "MARK_INCOMPLETE": "Dossier incomplet",
+      "COMPLETE_TICKET": "Ticket terminé",
+      "TRANSFER_TICKET": "Transfert de ticket",
+      "PAUSE_COUNTER": "Mise en pause",
+      "RESUME_COUNTER": "Reprise du guichet",
+      "OPEN_COUNTER": "Ouverture du guichet",
+      "CLOSE_COUNTER": "Fermeture du guichet"
+    }
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "callNext": "Appeler le suivant",
+    "complete": "Terminer le ticket",
+    "markAbsent": "Marquer absent",
+    "markIncomplete": "Dossier incomplet",
+    "lookupTicket": "Rechercher / Scanner un ticket",
+    "transfer": "Transférer",
+    "pause": "Pause / Reprendre",
+    "recall": "Rappeler",
+    "help": "Aide raccourcis",
+    "logout": "Se déconnecter"
+  },
+  "common": {
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "select": "sélectionner",
+    "enter": "Entrée",
+    "escape": "Échap"
+  },
+  "errors": {
+    "callNextFailed": "Impossible d'appeler le ticket",
+    "markAbsentFailed": "Action impossible",
+    "transferFailed": "Transfert échoué",
+    "generic": "Une erreur est survenue"
+  },
+  "stats": {
+    "title": "Statistiques du jour",
+    "served": "Servis",
+    "absent": "Absents",
+    "transferred": "Transférés",
+    "avgTime": "Temps moyen"
+  },
+  "update": {
+    "availableTitle": "Mise à jour {{version}} disponible",
+    "availableHint": "Installez-la quand aucun ticket n'est en cours de service. L'application redémarrera.",
+    "install": "Installer",
+    "later": "Plus tard",
+    "installingTitle": "Installation en cours",
+    "installingHint": "Téléchargement… {{progress}} %",
+    "errorTitle": "Mise à jour impossible",
+    "errorHint": "Vérifiez la connexion du poste puis réessayez.",
+    "retry": "Réessayer"
+  },
+  "paper": {
+    "button": "Ticket papier",
+    "title": "Émettre un ticket papier",
+    "subtitle": "Pour le client sans smartphone ou sans réseau : il prend sa place dans la même file que les tickets mobiles.",
+    "service": "Service",
+    "priority": "Priorité demandée",
+    "priorityStandard": "Standard",
+    "priorityPriority": "Prioritaire (à confirmer au guichet)",
+    "issue": "Émettre le ticket",
+    "issuing": "Émission…",
+    "print": "Imprimer",
+    "another": "Nouveau ticket",
+    "position": "Position {{position}} sur {{total}}",
+    "wait": "Attente estimée : ~{{minutes}} min",
+    "claimHint": "Le client peut scanner ce QR avec l'application TONDE pour suivre son tour sur son téléphone.",
+    "offline": "Émission impossible hors ligne : le numéro doit venir du serveur pour respecter l'ordre de la file.",
+    "noService": "Aucun service disponible dans cette agence.",
+    "error": "L'émission a échoué : {{message}}",
+    "printTitle": "Votre ticket",
+    "printFooter": "Gardez ce ticket : présentez-le au guichet appelé.",
+    "printScan": "Suivez votre tour : scannez ce code avec l'application TONDE."
+  },
+  "legal": {
+    "title": "Informations légales",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d'utilisation",
+    "notice": "Mentions légales",
+    "licenses": "Licences"
+  }
+}

@@ -1,0 +1,113 @@
+/* ============================================================
+   TONDE DESKTOP — Global Styles · Dark Fintech Minimal
+   ============================================================ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Import fonts */
+  @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap");
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden; /* Mono-screen — no scroll */
+  }
+
+  body {
+    background-color: #0a0e1a; /* midnight */
+    color: #f1f5f9;
+    font-family: "Inter", "Roboto", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Prevent text selection during rapid keyboard interactions */
+    user-select: none;
+  }
+
+  /* Scrollbars custom (pour les listes de file) */
+  ::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0f1623; /* obsidian */
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #334155; /* border-subtle */
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #475569; /* border-strong */
+  }
+}
+
+@layer components {
+  /* ── Boutons ── */
+  .btn-primary {
+    @apply bg-violet hover:bg-violet/90 active:scale-95 text-white font-semibold
+           px-6 py-3 rounded-btn transition-all duration-200 focus:outline-none
+           focus:ring-2 focus:ring-violet/50 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-danger {
+    @apply bg-rose/20 hover:bg-rose/30 border border-rose text-rose font-semibold
+           px-6 py-3 rounded-btn transition-all duration-200 focus:outline-none
+           focus:ring-2 focus:ring-rose/50 disabled:opacity-40;
+  }
+
+  .btn-ghost {
+    @apply bg-transparent hover:bg-ink text-text-secondary hover:text-text-primary
+           px-4 py-2 rounded-btn transition-all duration-200 focus:outline-none;
+  }
+
+  /* ── Cards ── */
+  .card {
+    @apply bg-ink border border-border-subtle rounded-card p-6;
+  }
+
+  .card-secondary {
+    @apply bg-obsidian border border-border-subtle rounded-card p-4;
+  }
+
+  /* ── Badge raccourci clavier ── */
+  .kbd {
+    @apply inline-flex items-center justify-center bg-obsidian border border-border-strong
+           text-text-secondary font-mono text-xs px-2 py-0.5 rounded min-w-[24px];
+  }
+
+  /* Variante lisible posée sur un bouton coloré (violet, rose…) */
+  .kbd-inverse {
+    @apply bg-white/15 border-white/40 text-white;
+  }
+
+  /* ── Indicateur de statut ── */
+  .status-dot {
+    @apply inline-block w-2 h-2 rounded-full;
+  }
+
+  .status-dot-connected {
+    @apply status-dot bg-emerald shadow-[0_0_6px_#10B981];
+  }
+
+  .status-dot-reconnecting {
+    @apply status-dot bg-amber animate-pulse;
+  }
+
+  .status-dot-offline {
+    @apply status-dot bg-rose;
+  }
+}
