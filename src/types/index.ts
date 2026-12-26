@@ -64,6 +64,22 @@ export interface Ticket {
   client_phone?: string;
 }
 
+// ------ RESOURCE (RESSOURCE ASSIGNABLE) ------
+// Une ressource est un professionnel (médecin, agent spécialisé…) ou une
+// salle rattachée à une agence. Elle est optionnelle sur un créneau/guichet :
+// les guichets collectifs sans ressource continuent de fonctionner normalement.
+
+export type ResourceType = "staff" | "room" | "equipment";
+
+export interface Resource {
+  id: string;
+  name: string;
+  type: ResourceType;
+  branch_id: string;
+  is_active: boolean;
+  description?: string;
+}
+
 // ------ COUNTER (GUICHET) ------
 
 export type CounterStatus = "OPEN" | "PAUSED" | "CLOSED";
@@ -83,6 +99,12 @@ export interface Counter {
   paused_until?: string | null;
   current_ticket?: Ticket;
   current_ticket_id?: string | null;
+  /**
+   * Ressource assignée à ce guichet (professionnel ou salle), optionnelle.
+   * `null` ou absent = guichet collectif, comportement inchangé.
+   */
+  resource_id?: string | null;
+  resource?: Resource;
 }
 
 // ------ EMPLOYEE ------
