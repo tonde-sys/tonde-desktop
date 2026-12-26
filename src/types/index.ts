@@ -148,6 +148,28 @@ export interface Branch {
 
 // ------ QUEUE ------
 
+/**
+ * Capacité d'un créneau de service (Lot B tâche 2).
+ *
+ * Le serveur est la seule autorité sur ces valeurs : le poste ne les calcule
+ * jamais lui-même. Champs optionnels pour rester compatibles avec les backends
+ * qui ne les exposent pas encore.
+ *
+ * - `capacity`      : nombre total de places du créneau (null = illimité)
+ * - `pending_count` : réservations en attente de confirmation qui bloquent
+ *                     temporairement une place (durée max. configurée backend)
+ * - `confirmed_count`: réservations confirmées qui consomment définitivement
+ *                     une place
+ * - `available`     : true = au moins une place libre (réservable) ;
+ *                     false = créneau complet (pending + confirmed >= capacity)
+ */
+export interface SlotCapacity {
+  capacity: number | null;
+  pending_count: number;
+  confirmed_count: number;
+  available: boolean;
+}
+
 export interface Queue {
   service_id: string;
   service_name: string;
@@ -157,6 +179,11 @@ export interface Queue {
   last_called_number?: string;
   estimated_wait_minutes?: number;
   tickets: Ticket[];
+  /**
+   * Capacité du créneau en cours (Lot B tâche 2).
+   * Absent ou null = le backend ne l'expose pas encore : comportement inchangé.
+   */
+  slot_capacity?: SlotCapacity | null;
 }
 
 // ------ STATS AGENT ------
@@ -203,6 +230,8 @@ export interface QueueUpdatePayload {
   service_id: string;
   waiting_count: number;
   tickets: Ticket[];
+  /** Capacité du créneau (Lot B tâche 2) — optionnel, absent sur anciens backends. */
+  slot_capacity?: SlotCapacity | null;
 }
 
 export interface CounterStatusPayload {

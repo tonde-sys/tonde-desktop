@@ -101,7 +101,10 @@
     "waiting_one": "1 en attente",
     "waiting_other": "{{count}} en attente",
     "empty": "File vide",
-    "title": "File d'attente"
+    "title": "File d'attente",
+    "full": "Complet",
+    "pendingShort": "en attente",
+    "pendingBlocking": "{{count}} réservation(s) en attente bloquent temporairement une place"
   },
   "status": {
     "connected": "Connecté",

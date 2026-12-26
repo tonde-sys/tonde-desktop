@@ -194,7 +194,9 @@ class WebSocketManager {
     switch (event.type) {
       case "QUEUE_UPDATE": {
         const p = event.payload as QueueUpdatePayload;
-        useQueueStore.getState().updateQueueFromWS(p.service_id, p.tickets, p.waiting_count);
+        useQueueStore
+          .getState()
+          .updateQueueFromWS(p.service_id, p.tickets, p.waiting_count, p.slot_capacity);
         break;
       }
       case "COUNTER_QUEUE_CHANGED":
