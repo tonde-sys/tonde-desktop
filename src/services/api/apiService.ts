@@ -15,6 +15,7 @@ import type {
   Employee,
   EmployeeRole,
   AgentStats,
+  Resource,
 } from "../../types";
 import {
   API_BASE_URL,
@@ -55,11 +56,22 @@ const MOCK_SERVICES: Service[] = [
   { id: "svc-003", name: "Change", code: "CHG", branch_id: MOCK_BRANCH_ID, is_active: true },
 ];
 
+// Ressources assignables (professionnels / salles) — optionnelles sur un guichet.
+// Les guichets sans resource_id fonctionnent exactement comme avant.
+const MOCK_RESOURCES: Resource[] = [
+  { id: "res-001", name: "M. Nkurunziza Jean", type: "staff", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Conseiller clientèle" },
+  { id: "res-002", name: "Mme Irakoze Alice", type: "staff", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Chargée des virements" },
+  { id: "res-003", name: "Salle Kayanza", type: "room", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Bureau 3 — Change & opérations étrangères" },
+];
+
 const MOCK_COUNTERS: Counter[] = [
-  { id: "counter-001", number: 1, name: "Guichet 1", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-002", number: 2, name: "Guichet 2", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-003", number: 3, name: "Guichet 3", status: "CLOSED", service_ids: ["svc-002"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-004", number: 4, name: "Guichet 4", status: "CLOSED", service_ids: ["svc-003"], branch_id: MOCK_BRANCH_ID },
+  // Guichet 1 & 2 : ressources staff assignées
+  { id: "counter-001", number: 1, name: "Guichet 1", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID, resource_id: "res-001", resource: MOCK_RESOURCES[0] },
+  { id: "counter-002", number: 2, name: "Guichet 2", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID, resource_id: null },
+  // Guichet 3 : ressource staff
+  { id: "counter-003", number: 3, name: "Guichet 3", status: "CLOSED", service_ids: ["svc-002"], branch_id: MOCK_BRANCH_ID, resource_id: "res-002", resource: MOCK_RESOURCES[1] },
+  // Guichet 4 : salle (ressource de type room)
+  { id: "counter-004", number: 4, name: "Guichet 4", status: "CLOSED", service_ids: ["svc-003"], branch_id: MOCK_BRANCH_ID, resource_id: "res-003", resource: MOCK_RESOURCES[2] },
 ];
 
 const mockTickets: Ticket[] = [
@@ -812,6 +824,8 @@ interface BackendCounter {
   is_paused?: boolean;
   paused_until?: string | null;
   current_ticket_id: string | null;
+  /** Ressource assignée — optionnelle, nullable. Ajoutée en Lot B tâche 1. */
+  resource_id?: string | null;
 }
 
 /**
@@ -979,6 +993,8 @@ function mapCounter(dto: BackendCounter): Counter {
     branch_id: dto.agency_id,
     is_active: dto.is_active,
     current_ticket_id: dto.current_ticket_id ?? null,
+    // Ressource assignable (Lot B tâche 1) : recopie sans inventer de valeur.
+    resource_id: dto.resource_id ?? null,
   };
 }
 
