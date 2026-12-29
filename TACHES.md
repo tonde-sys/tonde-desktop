@@ -39,6 +39,7 @@ Chaque tâche est autonome : un développeur peut la prendre sans relire l'analy
 - Dispatch serveur : `call-next` part sans `service_id`, repli 422 compatible avec un backend plus ancien (`src/services/api/apiService.ts`).
 - Coffre OS (`keyring`) pour les jetons, cache SQLite WAL, outbox persistée, pas de ticket fantôme sur timeout de `call-next`.
 - CI GitHub Actions (front + Rust Windows).
+- Lot B desktop (repris de la branche `jos`) : ressources, capacité/pending, récurrences, réservation staff (`StaffBookingModal`), protections techniques — contrat backend corrigé (slots/bookings) et tests ajoutés.
 
 ---
 

@@ -55,6 +55,7 @@ function StaffBookingDialog() {
   const [selectedSlot, setSelectedSlot] = useState<SlotItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(null);
+  const [pendingContact, setPendingContact] = useState<ContactInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -98,28 +99,24 @@ function StaffBookingDialog() {
   };
 
   const handleContactSubmit = (data: ContactForm) => {
-    setStep("confirm");
-    setError(null);
-    // Stocke les données dans l'état pour la confirmation
-    _pendingContact.current = {
+    setPendingContact({
       name: data.name,
       phone: data.phone?.trim() || undefined,
       email: data.email?.trim() || undefined,
-    };
+    });
+    setStep("confirm");
+    setError(null);
   };
 
-  // Ref pour transporter les données entre étapes sans état React
-  const _pendingContact = { current: null as ContactInfo | null };
-
   const handleConfirm = async () => {
-    if (!selectedSlot || !selectedServiceId || !_pendingContact.current) return;
+    if (!selectedSlot || !selectedServiceId || !pendingContact) return;
     setSubmitting(true);
     setError(null);
     try {
       const booking = await apiService.createStaffBooking({
         slot_id: selectedSlot.id,
         service_id: selectedServiceId,
-        contact: _pendingContact.current,
+        contact: pendingContact,
       });
       setConfirmedBookingId(booking.id);
       setStep("confirm");
@@ -136,14 +133,27 @@ function StaffBookingDialog() {
     setSelectedSlot(null);
     setSlots([]);
     setConfirmedBookingId(null);
+    setPendingContact(null);
     setError(null);
     reset();
   };
 
   const selectedService = services.find((s) => s.id === selectedServiceId);
 
-  const formatSlotTime = (iso: string) =>
-    formatInBranchTz(iso, branchTz) || new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const formatSlotTime = (iso: string) => {
+    // Créneaux backend : date + heure locales de l'agence ("2026-12-29T09:00:00"),
+    // déjà dans le fuseau de l'agence — on affiche l'heure telle quelle.
+    if (
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) &&
+      !/(Z|[+-]\d{2}:?\d{2})$/.test(iso)
+    ) {
+      return iso.slice(11, 16);
+    }
+    return (
+      formatInBranchTz(iso, branchTz) ||
+      new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    );
+  };
 
   return (
     <div

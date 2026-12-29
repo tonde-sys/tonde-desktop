@@ -17,6 +17,7 @@ import type {
   AgentStats,
   Resource,
   Booking,
+  BookingStatus,
   StaffBookingPayload,
 } from "../../types";
 import {
@@ -49,7 +50,7 @@ export type PaperPriority = "standard" | "priority";
 
 /**
  * Créneau disponible d'un service (Lot B tâche 5).
- * Retourné par `GET /{org}/agencies/{agency}/services/{service}/slots?date=`.
+ * Retourné par `GET /organizations/{org}/branches/{branch}/slots?service_id=&date=`.
  */
 export interface SlotItem {
   id: string;
@@ -58,6 +59,19 @@ export interface SlotItem {
   end: string;
   remaining: number;
   available: boolean;
+}
+
+/** Créneau tel que renvoyé par le backend (`SlotResponse`). */
+interface BackendSlot {
+  id: string;
+  service_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  booked_count: number;
+  is_active: boolean;
+  status: string;
 }
 
 // ---- Mock Data ----
@@ -1988,11 +2002,25 @@ export const apiService = {
       }));
     }
     const context = requireApiContext();
+    const branch = branchId || context.branchId;
     const today = new Date().toISOString().slice(0, 10);
-    const data = await httpClient.get<SlotItem[]>(
-      `/${context.orgId}/agencies/${branchId}/services/${serviceId}/slots?date=${today}`
+    const data = await httpClient.get<BackendSlot[]>(
+      `/organizations/${context.orgId}/branches/${branch}/slots` +
+        `?service_id=${encodeURIComponent(serviceId)}&date=${today}`
     );
-    return data ?? [];
+    return (data ?? []).map((s) => {
+      const remaining = Math.max(0, (s.capacity ?? 0) - (s.booked_count ?? 0));
+      return {
+        id: s.id,
+        service_id: s.service_id,
+        // Heure locale de l'agence, sans fuseau : affichée telle quelle.
+        start: `${s.date}T${s.start_time}:00`,
+        end: `${s.date}T${s.end_time}:00`,
+        remaining,
+        available:
+          s.is_active !== false && s.status === "available" && remaining > 0,
+      };
+    });
   },
 
   /**
@@ -2002,20 +2030,25 @@ export const apiService = {
    * Une clé d'idempotence est générée et envoyée : une double soumission
    * avec la même clé ne crée qu'une seule réservation (Lot B tâche 6).
    */
-  async createStaffBooking(payload: StaffBookingPayload): Promise<Booking> {
+  async createStaffBooking(
+    payload: StaffBookingPayload
+  ): Promise<Pick<Booking, "id" | "status">> {
     if (apiImpl) return (apiImpl as typeof mockApi).createStaffBooking(payload);
     const context = requireApiContext();
     // Clé unique par tentative de création — pas de risque de doublon.
     httpClient.setIdempotencyKey(nanoid());
     try {
-      const data = await httpClient.post<Booking>(
-        `/${context.orgId}/agencies/${payload.service_id}/services/${payload.service_id}/slots/${payload.slot_id}/bookings`,
+      const data = await httpClient.post<{ id: string; status: BookingStatus }>(
+        `/organizations/${context.orgId}/branches/${context.branchId}/bookings/slots/` +
+          `${payload.slot_id}/bookings?service_id=${encodeURIComponent(payload.service_id)}`,
         {
-          origin: "staff_created",
-          contact: payload.contact,
+          customer_name: payload.contact.name,
+          customer_phone: payload.contact.phone ?? null,
+          customer_email: payload.contact.email ?? null,
+          notes: null,
         }
       );
-      return data;
+      return { id: data.id, status: data.status };
     } finally {
       httpClient.clearIdempotencyKey();
     }

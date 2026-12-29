@@ -230,6 +230,7 @@ export type BookingStatus =
   | "pending"      // en attente de confirmation — bloque temporairement une place
   | "confirmed"    // confirmée — place définitivement consommée
   | "cancelled"    // annulée (par le visiteur, l'agent, ou expiration pending)
+  | "absent"       // visiteur absent au rendez-vous
   | "completed";   // service rendu
 
 /**
