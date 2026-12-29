@@ -24,6 +24,8 @@ export interface ShortcutHandlers {
   onHelp?: () => void;
   onEscape?: () => void;
   onLogout?: () => void;
+  /** B — Ouvrir la modale de réservation staff (Lot B tâche 5) */
+  onStaffBooking?: () => void;
 }
 
 // Tags qui bloquent les raccourcis (l'agent saisit du texte)
@@ -68,9 +70,18 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
 
     // Un dialogue ouvert capture les actions métier : seuls Échap et
     // l'aide restent actifs. Le modal de transfert gère ses flèches.
-    const { isShortcutsHelpOpen, isTransferModalOpen, isLookupModalOpen } =
-      useAppStore.getState();
-    if (isShortcutsHelpOpen || isTransferModalOpen || isLookupModalOpen) {
+    const {
+      isShortcutsHelpOpen,
+      isTransferModalOpen,
+      isLookupModalOpen,
+      isStaffBookingModalOpen,
+    } = useAppStore.getState();
+    if (
+      isShortcutsHelpOpen ||
+      isTransferModalOpen ||
+      isLookupModalOpen ||
+      isStaffBookingModalOpen
+    ) {
       if (key === "Escape") {
         handlersRef.current.onEscape?.();
       } else if (key === "F12") {
@@ -131,6 +142,12 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         handlersRef.current.onPause?.();
         break;
 
+      case "b":
+      case "B": // B — Réservation staff (Lot B tâche 5)
+        e.preventDefault();
+        handlersRef.current.onStaffBooking?.();
+        break;
+
       case "F12": // F12 — Aide
         e.preventDefault();
         handlersRef.current.onHelp?.();
@@ -155,6 +172,7 @@ export function useAgentShortcuts(options: {
   onOpenLookup?: () => void;
   onOpenHelp: () => void;
   onCloseDialog: () => void;
+  onOpenStaffBooking?: () => void;
 }) {
   const {
     callNext,
@@ -212,6 +230,10 @@ export function useAgentShortcuts(options: {
     onTransfer: () => {
       if (!currentTicket) return;
       options.onOpenTransfer();
+    },
+
+    onStaffBooking: () => {
+      options.onOpenStaffBooking?.();
     },
 
     onPause: () => {

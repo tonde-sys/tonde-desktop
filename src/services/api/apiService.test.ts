@@ -559,3 +559,124 @@ describe("apiService — contexte staff & cycle de vie ticket", () => {
     expect(ticket.id).toBe("t-10");
   });
 });
+
+describe("apiService — réservations staff (lot B)", () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    setApiContext({ orgId: "org-1", branchId: "branch-1" });
+    httpClient.clearToken();
+    httpClient.setToken("token-abc");
+  });
+
+  afterEach(() => {
+    setApiContext(null);
+    httpClient.clearToken();
+    vi.unstubAllGlobals();
+  });
+
+  it("getSlots appelle l'endpoint slots du backend et mappe capacité/disponibilité", async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockResponse({
+        success: true,
+        data: [
+          {
+            id: "slot-1",
+            service_id: "svc-1",
+            date: "2026-12-29",
+            start_time: "09:00",
+            end_time: "09:30",
+            capacity: 3,
+            booked_count: 1,
+            is_active: true,
+            status: "available",
+          },
+          {
+            id: "slot-2",
+            service_id: "svc-1",
+            date: "2026-12-29",
+            start_time: "10:00",
+            end_time: "10:30",
+            capacity: 1,
+            booked_count: 1,
+            is_active: true,
+            status: "booked",
+          },
+          {
+            id: "slot-3",
+            service_id: "svc-1",
+            date: "2026-12-29",
+            start_time: "11:00",
+            end_time: "11:30",
+            capacity: 2,
+            booked_count: 0,
+            is_active: true,
+            status: "closed",
+          },
+        ],
+      })
+    );
+
+    const slots = await apiService.getSlots("svc-1", "branch-1");
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toBe(
+      `${API_BASE_URL}${API_PREFIX}/organizations/org-1/branches/branch-1/slots?service_id=svc-1&date=${new Date().toISOString().slice(0, 10)}`
+    );
+    expect(slots).toEqual([
+      {
+        id: "slot-1",
+        service_id: "svc-1",
+        start: "2026-12-29T09:00:00",
+        end: "2026-12-29T09:30:00",
+        remaining: 2,
+        available: true,
+      },
+      {
+        id: "slot-2",
+        service_id: "svc-1",
+        start: "2026-12-29T10:00:00",
+        end: "2026-12-29T10:30:00",
+        remaining: 0,
+        available: false,
+      },
+      {
+        id: "slot-3",
+        service_id: "svc-1",
+        start: "2026-12-29T11:00:00",
+        end: "2026-12-29T11:30:00",
+        remaining: 2,
+        available: false,
+      },
+    ]);
+  });
+
+  it("createStaffBooking appelle l'endpoint bookings du backend avec le contrat customer_*", async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockResponse({ success: true, data: { id: "booking-1", status: "pending" } }, 201)
+    );
+
+    const booking = await apiService.createStaffBooking({
+      slot_id: "slot-1",
+      service_id: "svc-1",
+      contact: { name: "Jean Nkurunziza", phone: "+257 79 000 000", email: "jean@exemple.bi" },
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(
+      `${API_BASE_URL}${API_PREFIX}/organizations/org-1/branches/branch-1/bookings/slots/slot-1/bookings?service_id=svc-1`
+    );
+    expect(init.method).toBe("POST");
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBeTruthy();
+    expect(JSON.parse(String(init.body))).toEqual({
+      customer_name: "Jean Nkurunziza",
+      customer_phone: "+257 79 000 000",
+      customer_email: "jean@exemple.bi",
+      notes: null,
+    });
+    expect(booking).toEqual({ id: "booking-1", status: "pending" });
+  });
+});

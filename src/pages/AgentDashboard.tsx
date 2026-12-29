@@ -11,6 +11,7 @@ import { ShortcutsHelp } from "../components/shortcuts/ShortcutsHelp";
 import { TransferModal } from "../components/ticket/TransferModal";
 import { TicketLookupModal } from "../components/ticket/TicketLookupModal";
 import { PaperTicketModal } from "../components/ticket/PaperTicketModal";
+import { StaffBookingModal } from "../components/ticket/StaffBookingModal";
 import { useAppStore } from "../store/app.store";
 import { useCounterStore } from "../store/counterStore";
 import { useTicketStore } from "../store/ticketStore";
@@ -35,13 +36,60 @@ import {
   FileWarning,
   X,
   ShieldCheck,
+  CalendarOff,
+  UserRoundX,
+  Building2,
+  Timer,
+  CalendarClock,
 } from "lucide-react";
+import type { SlotClosureReason } from "../types";
 
 /** Heure locale « 19:30 » d'une échéance serveur ; vide si illisible. */
 function formatClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Bannière affichée dans la colonne de file quand un créneau est fermé
+ * par une règle de récurrence (Lot B tâche 3).
+ * Visible uniquement si le serveur fournit `is_open: false` — le poste ne
+ * devine jamais la raison.
+ */
+function ClosureBanner({ reason, serviceName }: { reason: SlotClosureReason | null | undefined; serviceName: string }) {
+  const { t } = useTranslation();
+
+  const config: Record<SlotClosureReason, { icon: React.ReactNode; labelKey: string }> = {
+    holiday: {
+      icon: <CalendarOff size={13} />,
+      labelKey: "queue.closureReason.holiday",
+    },
+    exceptional_closure: {
+      icon: <Building2 size={13} />,
+      labelKey: "queue.closureReason.exceptional_closure",
+    },
+    resource_absent: {
+      icon: <UserRoundX size={13} />,
+      labelKey: "queue.closureReason.resource_absent",
+    },
+    schedule: {
+      icon: <Timer size={13} />,
+      labelKey: "queue.closureReason.schedule",
+    },
+  };
+
+  const entry = reason ? config[reason] : null;
+
+  return (
+    <div className="mx-3 mt-2 mb-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn
+      bg-rose/10 border border-rose/30 text-rose text-[11px] font-medium">
+      {entry ? entry.icon : <CalendarOff size={13} />}
+      <span>
+        {serviceName} — {entry ? t(entry.labelKey) : t("queue.closed")}
+      </span>
+    </div>
+  );
 }
 
 export function AgentDashboard() {
@@ -73,6 +121,7 @@ export function AgentDashboard() {
     openLookupModal,
     openShortcutsHelp,
     closeAllDialogs,
+    openStaffBookingModal,
   } = useAppStore();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -147,6 +196,7 @@ export function AgentDashboard() {
     onOpenLookup: openLookupModal,
     onOpenHelp: openShortcutsHelp,
     onCloseDialog: closeAllDialogs,
+    onOpenStaffBooking: openStaffBookingModal,
   });
 
   const serviceIds = myCounter?.service_ids ?? [];
@@ -156,10 +206,9 @@ export function AgentDashboard() {
     serviceIds.length > 0
       ? queues.filter((q) => serviceIds.includes(q.service_id))
       : queues;
-  const totalWaiting = relevantQueues.reduce(
-    (sum, q) => sum + q.waiting_count,
-    0
-  );
+  const totalWaiting = relevantQueues
+    .filter((q) => q.is_open !== false)
+    .reduce((sum, q) => sum + q.waiting_count, 0);
 
   const handleCallNext = () => {
     if (!myCounter || myCounter.status !== "OPEN" || currentTicket) return;
@@ -423,6 +472,15 @@ export function AgentDashboard() {
               {!isOnline && (
                 <p className="text-amber text-xs">{t("ticket.callOffline")}</p>
               )}
+              {/* Réservation staff (Lot B tâche 5) */}
+              <button
+                onClick={openStaffBookingModal}
+                className="btn-ghost border border-border-subtle flex items-center gap-2 text-sm"
+              >
+                <CalendarClock size={16} />
+                {t("staffBooking.button")}
+                <span className="kbd">B</span>
+              </button>
             </>
           )}
         </div>
@@ -438,13 +496,32 @@ export function AgentDashboard() {
             </p>
           </div>
 
+          {/* Bannières de fermeture pour les créneaux fermés (Lot B tâche 3) */}
+          {relevantQueues
+            .filter((q) => q.is_open === false)
+            .map((q) => (
+              <ClosureBanner
+                key={q.service_id}
+                reason={q.closure_reason}
+                serviceName={q.service_name}
+              />
+            ))}
+
           {/* Liste des files — tickets nominatifs en mode mock,
               synthèse par service avec le backend réel */}
           <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
-            {relevantQueues.map((queue) => {
+            {relevantQueues
+              .filter((q) => q.is_open !== false)
+              .map((queue) => {
               const waitingTickets = queue.tickets.filter(
                 (t) => t.status === "WAITING"
               );
+              const cap = queue.slot_capacity;
+              // Créneau plein : pending + confirmed ont atteint la capacité.
+              const isFull = cap != null && !cap.available;
+              // Afficher le décompte pending seulement si > 0 et créneau limité.
+              const showPending =
+                cap != null && cap.capacity != null && cap.pending_count > 0;
 
               if (waitingTickets.length === 0) {
                 return (
@@ -462,9 +539,24 @@ export function AgentDashboard() {
                         </span>
                       )}
                     </div>
-                    <span className="font-mono font-semibold text-cyan text-sm">
-                      {queue.waiting_count}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {showPending && (
+                        <span
+                          className="text-[10px] px-1.5 py-0.5 rounded-full border bg-amber/10 text-amber border-amber/40"
+                          title={t("queue.pendingBlocking", { count: cap!.pending_count })}
+                        >
+                          {cap!.pending_count} {t("queue.pendingShort")}
+                        </span>
+                      )}
+                      {isFull && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-rose/10 text-rose border-rose/30">
+                          {t("queue.full")}
+                        </span>
+                      )}
+                      <span className="font-mono font-semibold text-cyan text-sm">
+                        {queue.waiting_count}
+                      </span>
+                    </div>
                   </div>
                 );
               }
@@ -482,11 +574,27 @@ export function AgentDashboard() {
                       {formatTicketNumber(ticket.number)}
                     </span>
                   </div>
-                  {ticket.priority > 0 && (
-                    <span className="text-amber text-xs font-medium">
-                      {t("ticket.priority")}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {ticket.priority > 0 && (
+                      <span className="text-amber text-xs font-medium">
+                        {t("ticket.priority")}
+                      </span>
+                    )}
+                    {/* Badge créneau plein sur le premier ticket de la liste */}
+                    {i === 0 && isFull && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-rose/10 text-rose border-rose/30">
+                        {t("queue.full")}
+                      </span>
+                    )}
+                    {i === 0 && showPending && (
+                      <span
+                        className="text-[10px] px-1.5 py-0.5 rounded-full border bg-amber/10 text-amber border-amber/40"
+                        title={t("queue.pendingBlocking", { count: cap!.pending_count })}
+                      >
+                        {cap!.pending_count}p
+                      </span>
+                    )}
+                  </div>
                 </div>
               ));
             })}
@@ -580,6 +688,8 @@ export function AgentDashboard() {
       <TicketLookupModal />
       {/* Modale ticket papier (accueil) */}
       <PaperTicketModal />
+      {/* Modale réservation staff (Lot B tâche 5) */}
+      <StaffBookingModal />
     </AgentLayout>
   );
 }

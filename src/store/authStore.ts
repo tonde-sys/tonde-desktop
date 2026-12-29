@@ -232,6 +232,7 @@ export const useAuthStore = create<AuthState>()(
             useOfflineStore.getState().setActor({
               userId: persistedUser.id,
               branchId: resolvedBranch,
+              userName: persistedUser.name,
             });
           } else {
             if (bundle?.accessToken) {
@@ -288,6 +289,7 @@ export const useAuthStore = create<AuthState>()(
           useOfflineStore.getState().setActor({
             userId: user.id,
             branchId: user.branch_id || getApiContext()?.branchId || "",
+            userName: user.name,
           });
         } catch (err) {
           const failure = describeLoginError(err);

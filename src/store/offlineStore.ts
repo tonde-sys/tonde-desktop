@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import type { SyncQueueItem, SyncActionType, ConnectionStatus } from "../types";
 import { db } from "../services/database/db";
-import { apiService } from "../services/api/apiService";
+import { apiService, httpClient } from "../services/api/apiService";
 import { nanoid } from "nanoid";
 
 const SYNC_RETRY_BASE_MS = 1000;
@@ -49,12 +49,12 @@ interface OfflineState {
   syncQueue: SyncQueueItem[];
   isSyncing: boolean;
   lastSyncAt: string | null;
-  actor: { userId: string; branchId: string } | null;
+  actor: { userId: string; branchId: string; userName?: string } | null;
 
   // Actions
   setOnline: (online: boolean) => Promise<void>;
   setConnectionStatus: (status: ConnectionStatus) => void;
-  setActor: (actor: { userId: string; branchId: string } | null) => void;
+  setActor: (actor: { userId: string; branchId: string; userName?: string } | null) => void;
   enqueue: (action: SyncActionType, payload: Record<string, unknown>) => Promise<void>;
   syncPending: () => Promise<void>;
   loadSyncQueue: () => Promise<void>;
@@ -115,6 +115,12 @@ export const useOfflineStore = create<OfflineState>()((set, get) => ({
       created_at: new Date().toISOString(),
       status: "PENDING",
       retry_count: 0,
+      // Clé d'idempotence (Lot B tâche 6) : générée UNE FOIS ici, jamais
+      // régénérée au retry. Le backend rejette un doublon avec la même clé.
+      idempotency_key: nanoid(),
+      // Journalisation : qui a créé cette action.
+      actor_id: actor?.userId,
+      actor_name: actor?.userName,
     };
     await db.insertSyncItem(item);
     set((state) => ({ syncQueue: [...state.syncQueue, item] }));
@@ -298,54 +304,67 @@ export const useOfflineStore = create<OfflineState>()((set, get) => ({
 // ---- Dispatch individual sync actions to API ----
 async function dispatchSyncAction(item: SyncQueueItem): Promise<void> {
   const p = item.payload;
-  switch (item.action) {
-    case "CALL_TICKET":
-      await apiService.callTicketById(p.ticket_id as string, p.counter_id as string);
-      break;
-    case "START_SERVING":
-      await apiService.startServingTicket(p.ticket_id as string, p.counter_id as string);
-      break;
-    case "RECALL_TICKET":
-      // Legacy entries are discarded to avoid sending duplicate SMS.
-      break;
-    case "MARK_ABSENT":
-      await apiService.markTicketAbsent(p.ticket_id as string, p.counter_id as string);
-      break;
-    case "MARK_INCOMPLETE":
-      await apiService.markTicketIncomplete(
-        p.ticket_id as string,
-        p.counter_id as string,
-        p.reason as string | undefined
-      );
-      break;
-    case "COMPLETE_TICKET":
-      await apiService.completeTicket(p.ticket_id as string, p.counter_id as string);
-      break;
-    case "TRANSFER_TICKET":
-      await apiService.transferTicket(
-        p.ticket_id as string,
-        p.to_counter_id as string,
-        p.to_service_id as string
-      );
-      break;
-    case "PAUSE_COUNTER":
-      await apiService.pauseCounter(p.counter_id as string);
-      break;
-    case "RESUME_COUNTER":
-      await apiService.resumeCounter(p.counter_id as string);
-      break;
-    case "OPEN_COUNTER":
-      // Rejeu après coupure : l'ouverture a peut-être déjà abouti.
-      await apiService.openCounter(
-        p.counter_id as string,
-        p.agent_id as string,
-        true
-      );
-      break;
-    case "CLOSE_COUNTER":
-      await apiService.closeCounter(p.counter_id as string);
-      break;
-    default:
-      throw new Error(`Unknown sync action: ${item.action}`);
+
+  // Lot B tâche 6 — Idempotence : chaque action porte une clé unique générée
+  // à la création (jamais régénérée au retry). Le header est injecté sur le
+  // client HTTP pour ce seul appel, puis immédiatement retiré.
+  if (item.idempotency_key) {
+    httpClient.setIdempotencyKey(item.idempotency_key);
+  }
+
+  try {
+    switch (item.action) {
+      case "CALL_TICKET":
+        await apiService.callTicketById(p.ticket_id as string, p.counter_id as string);
+        break;
+      case "START_SERVING":
+        await apiService.startServingTicket(p.ticket_id as string, p.counter_id as string);
+        break;
+      case "RECALL_TICKET":
+        // Legacy entries are discarded to avoid sending duplicate SMS.
+        break;
+      case "MARK_ABSENT":
+        await apiService.markTicketAbsent(p.ticket_id as string, p.counter_id as string);
+        break;
+      case "MARK_INCOMPLETE":
+        await apiService.markTicketIncomplete(
+          p.ticket_id as string,
+          p.counter_id as string,
+          p.reason as string | undefined
+        );
+        break;
+      case "COMPLETE_TICKET":
+        await apiService.completeTicket(p.ticket_id as string, p.counter_id as string);
+        break;
+      case "TRANSFER_TICKET":
+        await apiService.transferTicket(
+          p.ticket_id as string,
+          p.to_counter_id as string,
+          p.to_service_id as string
+        );
+        break;
+      case "PAUSE_COUNTER":
+        await apiService.pauseCounter(p.counter_id as string);
+        break;
+      case "RESUME_COUNTER":
+        await apiService.resumeCounter(p.counter_id as string);
+        break;
+      case "OPEN_COUNTER":
+        // Rejeu après coupure : l'ouverture a peut-être déjà abouti.
+        await apiService.openCounter(
+          p.counter_id as string,
+          p.agent_id as string,
+          true
+        );
+        break;
+      case "CLOSE_COUNTER":
+        await apiService.closeCounter(p.counter_id as string);
+        break;
+      default:
+        throw new Error(`Unknown sync action: ${item.action}`);
+    }
+  } finally {
+    // Toujours retirer la clé après l'appel, succès ou échec.
+    httpClient.clearIdempotencyKey();
   }
 }

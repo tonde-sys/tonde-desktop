@@ -13,6 +13,7 @@ interface AppState {
   isTransferModalOpen: boolean;
   isLookupModalOpen: boolean;
   isPaperModalOpen: boolean;
+  isStaffBookingModalOpen: boolean;
 
   // Notifications toast
   addNotification: (n: Omit<Notification, "id" | "created_at">) => void;
@@ -27,6 +28,8 @@ interface AppState {
   closeLookupModal: () => void;
   openPaperModal: () => void;
   closePaperModal: () => void;
+  openStaffBookingModal: () => void;
+  closeStaffBookingModal: () => void;
   closeAllDialogs: () => void;
 }
 
@@ -36,6 +39,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   isTransferModalOpen: false,
   isLookupModalOpen: false,
   isPaperModalOpen: false,
+  isStaffBookingModalOpen: false,
 
   addNotification: (n) => {
     const notification: Notification = {
@@ -66,11 +70,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
   closeLookupModal: () => set({ isLookupModalOpen: false }),
   openPaperModal: () => set({ isPaperModalOpen: true }),
   closePaperModal: () => set({ isPaperModalOpen: false }),
+  openStaffBookingModal: () => set({ isStaffBookingModalOpen: true }),
+  closeStaffBookingModal: () => set({ isStaffBookingModalOpen: false }),
   closeAllDialogs: () =>
     set({
       isShortcutsHelpOpen: false,
       isTransferModalOpen: false,
       isLookupModalOpen: false,
       isPaperModalOpen: false,
+      isStaffBookingModalOpen: false,
     }),
 }));

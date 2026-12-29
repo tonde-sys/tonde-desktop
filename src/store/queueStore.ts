@@ -3,7 +3,7 @@
 // ============================================================
 
 import { create } from "zustand";
-import type { Queue, Ticket, Service } from "../types";
+import type { Queue, Ticket, Service, SlotCapacity, SlotClosureReason } from "../types";
 import { apiService } from "../services/api/apiService";
 import { db } from "../services/database/db";
 
@@ -17,7 +17,7 @@ interface QueueState {
 
   // Actions
   loadQueues: (branchId: string) => Promise<void>;
-  updateQueueFromWS: (serviceId: string, tickets: Ticket[], waitingCount: number) => void;
+  updateQueueFromWS: (serviceId: string, tickets: Ticket[], waitingCount: number, slotCapacity?: SlotCapacity | null, isOpen?: boolean, closureReason?: SlotClosureReason | null) => void;
   getQueueByService: (serviceId: string) => Queue | undefined;
   getTotalWaiting: () => number;
   getNextTicket: (serviceIds: string[]) => Ticket | undefined;
@@ -105,11 +105,25 @@ export const useQueueStore = create<QueueState>()((set, get) => ({
     return loadPromise;
   },
 
-  updateQueueFromWS: (serviceId, tickets, waitingCount) => {
+  updateQueueFromWS: (serviceId, tickets, waitingCount, slotCapacity, isOpen, closureReason) => {
     const { queues, loadedBranchId } = get();
     const updatedQueues = queues.map((q) =>
       q.service_id === serviceId
-        ? { ...q, tickets, waiting_count: waitingCount }
+        ? {
+            ...q,
+            tickets,
+            waiting_count: waitingCount,
+            // Capacité pending (Lot B tâche 2) : on écrase seulement si le
+            // serveur la fournit ; sinon on conserve la dernière valeur connue.
+            ...(slotCapacity !== undefined
+              ? { slot_capacity: slotCapacity }
+              : {}),
+            // Récurrences renforcées (Lot B tâche 3) : idem.
+            ...(isOpen !== undefined ? { is_open: isOpen } : {}),
+            ...(closureReason !== undefined
+              ? { closure_reason: closureReason }
+              : {}),
+          }
         : q
     );
     set({

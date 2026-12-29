@@ -12,7 +12,19 @@ import {
   getApiContext,
   hasApiContext,
 } from "../services/api/apiService";
-import { Monitor, Loader2, ChevronRight, Settings2, Lock } from "lucide-react";
+import { Monitor, Loader2, ChevronRight, Settings2, Lock, UserCircle, DoorOpen } from "lucide-react";
+
+/** Icône selon le type de ressource. */
+function ResourceBadge({ resource }: { resource: NonNullable<import("../types").Counter["resource"]> }) {
+  const Icon = resource.type === "room" ? DoorOpen : UserCircle;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium
+      bg-cyan/10 text-cyan border border-cyan/30">
+      <Icon size={11} />
+      {resource.name}
+    </span>
+  );
+}
 
 interface CounterSelectPageProps {
   onCounterSelected: () => void;
@@ -192,7 +204,7 @@ export function CounterSelectPage({ onCounterSelected }: CounterSelectPageProps)
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-text-primary font-medium">
                         {counter.name}
                       </p>
@@ -200,6 +212,9 @@ export function CounterSelectPage({ onCounterSelected }: CounterSelectPageProps)
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet/20 text-violet border border-violet/40">
                           {t("counter.assigned")}
                         </span>
+                      )}
+                      {counter.resource && (
+                        <ResourceBadge resource={counter.resource} />
                       )}
                     </div>
                     <p className="text-text-muted text-xs mt-0.5">
@@ -209,6 +224,9 @@ export function CounterSelectPage({ onCounterSelected }: CounterSelectPageProps)
                           ? t("counter.status.open")
                           : t("counter.status.closed")}
                       {counter.description ? ` · ${counter.description}` : ""}
+                      {counter.resource?.description
+                        ? ` · ${counter.resource.description}`
+                        : ""}
                     </p>
                   </div>
                   {isLocked ? (

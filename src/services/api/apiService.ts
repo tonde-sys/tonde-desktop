@@ -15,6 +15,10 @@ import type {
   Employee,
   EmployeeRole,
   AgentStats,
+  Resource,
+  Booking,
+  BookingStatus,
+  StaffBookingPayload,
 } from "../../types";
 import {
   API_BASE_URL,
@@ -25,6 +29,7 @@ import {
   TONDE_ORG_ID,
 } from "../../config/api";
 import { appFetch } from "./nativeFetch";
+import { nanoid } from "nanoid";
 
 // ---- Ticket papier (accueil / borne) ----
 
@@ -43,11 +48,62 @@ export interface PaperTicket {
 
 export type PaperPriority = "standard" | "priority";
 
+/**
+ * Créneau disponible d'un service (Lot B tâche 5).
+ * Retourné par `GET /organizations/{org}/branches/{branch}/slots?service_id=&date=`.
+ */
+export interface SlotItem {
+  id: string;
+  service_id: string;
+  start: string;
+  end: string;
+  remaining: number;
+  available: boolean;
+}
+
+/** Créneau tel que renvoyé par le backend (`SlotResponse`). */
+interface BackendSlot {
+  id: string;
+  service_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  booked_count: number;
+  is_active: boolean;
+  status: string;
+}
+
 // ---- Mock Data ----
 
 const MOCK_BRANCH_ID = "branch-mock-001";
 const MOCK_BRANCH_NAME = "Agence Principale Bujumbura";
 const MOCK_USER_ID = "agent-mock-001";
+
+/** Créneaux disponibles pour les réservations staff (Lot B tâche 5). */
+interface MockSlot {
+  id: string;
+  service_id: string;
+  start: string;
+  end: string;
+  remaining: number;
+  available: boolean;
+}
+
+function todayAt(hour: number, minute = 0): string {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
+const MOCK_SLOTS: MockSlot[] = [
+  { id: "slot-001", service_id: "svc-001", start: todayAt(9), end: todayAt(9, 30), remaining: 3, available: true },
+  { id: "slot-002", service_id: "svc-001", start: todayAt(10), end: todayAt(10, 30), remaining: 1, available: true },
+  { id: "slot-003", service_id: "svc-001", start: todayAt(14), end: todayAt(14, 30), remaining: 0, available: false },
+];
+
+/** Réservations staff créées en session mock. */
+const mockBookings: Booking[] = [];
 
 const MOCK_SERVICES: Service[] = [
   { id: "svc-001", name: "Dépôts & Retraits", code: "DEP", branch_id: MOCK_BRANCH_ID, is_active: true },
@@ -55,11 +111,22 @@ const MOCK_SERVICES: Service[] = [
   { id: "svc-003", name: "Change", code: "CHG", branch_id: MOCK_BRANCH_ID, is_active: true },
 ];
 
+// Ressources assignables (professionnels / salles) — optionnelles sur un guichet.
+// Les guichets sans resource_id fonctionnent exactement comme avant.
+const MOCK_RESOURCES: Resource[] = [
+  { id: "res-001", name: "M. Nkurunziza Jean", type: "staff", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Conseiller clientèle" },
+  { id: "res-002", name: "Mme Irakoze Alice", type: "staff", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Chargée des virements" },
+  { id: "res-003", name: "Salle Kayanza", type: "room", branch_id: MOCK_BRANCH_ID, is_active: true, description: "Bureau 3 — Change & opérations étrangères" },
+];
+
 const MOCK_COUNTERS: Counter[] = [
-  { id: "counter-001", number: 1, name: "Guichet 1", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-002", number: 2, name: "Guichet 2", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-003", number: 3, name: "Guichet 3", status: "CLOSED", service_ids: ["svc-002"], branch_id: MOCK_BRANCH_ID },
-  { id: "counter-004", number: 4, name: "Guichet 4", status: "CLOSED", service_ids: ["svc-003"], branch_id: MOCK_BRANCH_ID },
+  // Guichet 1 & 2 : ressources staff assignées
+  { id: "counter-001", number: 1, name: "Guichet 1", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID, resource_id: "res-001", resource: MOCK_RESOURCES[0] },
+  { id: "counter-002", number: 2, name: "Guichet 2", status: "CLOSED", service_ids: ["svc-001"], branch_id: MOCK_BRANCH_ID, resource_id: null },
+  // Guichet 3 : ressource staff
+  { id: "counter-003", number: 3, name: "Guichet 3", status: "CLOSED", service_ids: ["svc-002"], branch_id: MOCK_BRANCH_ID, resource_id: "res-002", resource: MOCK_RESOURCES[1] },
+  // Guichet 4 : salle (ressource de type room)
+  { id: "counter-004", number: 4, name: "Guichet 4", status: "CLOSED", service_ids: ["svc-003"], branch_id: MOCK_BRANCH_ID, resource_id: "res-003", resource: MOCK_RESOURCES[2] },
 ];
 
 const mockTickets: Ticket[] = [
@@ -366,13 +433,60 @@ const mockApi = {
 
   async getQueues(_branchId: string): Promise<Queue[]> {
     await delay(200);
-    return MOCK_SERVICES.map(service => ({
-      service_id: service.id,
-      service_name: service.name,
-      waiting_count: mockTickets.filter(t => t.service_id === service.id && t.status === "WAITING").length,
-      called_count: mockTickets.filter(t => t.service_id === service.id && t.status === "CALLED").length,
-      tickets: mockTickets.filter(t => t.service_id === service.id),
-    }));
+    return MOCK_SERVICES.map((service) => {
+      const serviceTickets = mockTickets.filter(
+        (t) => t.service_id === service.id
+      );
+      const waitingCount = serviceTickets.filter(
+        (t) => t.status === "WAITING"
+      ).length;
+
+      // Tâche 2 — Capacité pending : le service "Change" (svc-003) a une
+      // capacité limitée à 2 places pour illustrer le blocage par pending.
+      // Les autres services sont à capacité illimitée (null).
+      let slotCapacity: Queue["slot_capacity"] = null;
+      if (service.id === "svc-003") {
+        const capacity = 2;
+        const confirmedCount = serviceTickets.filter(
+          (t) => t.status === "PROCESSING" || t.status === "CALLED"
+        ).length;
+        // On simule 1 réservation pending sur ce service.
+        const pendingCount = 1;
+        const occupied = confirmedCount + pendingCount;
+        slotCapacity = {
+          capacity,
+          pending_count: pendingCount,
+          confirmed_count: confirmedCount,
+          available: occupied < capacity,
+        };
+      }
+
+      // Tâche 3 — Récurrences renforcées : on simule deux cas de fermeture.
+      // svc-002 "Virements" → fermé pour jour férié (aucun créneau généré).
+      // svc-003 "Change"    → fermé pour absence du professionnel (tâche 1).
+      // svc-001 "Dépôts"    → ouvert normalement.
+      let isOpen = true;
+      let closureReason: Queue["closure_reason"] = null;
+      if (service.id === "svc-002") {
+        isOpen = false;
+        closureReason = "holiday";
+      } else if (service.id === "svc-003") {
+        isOpen = false;
+        closureReason = "resource_absent";
+      }
+
+      return {
+        service_id: service.id,
+        service_name: service.name,
+        waiting_count: isOpen ? waitingCount : 0,
+        called_count: serviceTickets.filter((t) => t.status === "CALLED")
+          .length,
+        tickets: isOpen ? serviceTickets : [],
+        slot_capacity: slotCapacity,
+        is_open: isOpen,
+        closure_reason: closureReason,
+      };
+    });
   },
 
   async getServices(_branchId: string): Promise<Service[]> {
@@ -415,6 +529,47 @@ const mockApi = {
   async getBranchStats(_branchId: string, _date: string): Promise<unknown> {
     await delay(200);
     return { total_served: 45, avg_wait_time: 8.2 };
+  },
+
+  // ---- Réservations staff (Lot B tâche 5) ----
+
+  async getSlots(serviceId: string): Promise<MockSlot[]> {
+    await delay(150);
+    return MOCK_SLOTS.filter((s) => s.service_id === serviceId);
+  },
+
+  async createStaffBooking(payload: StaffBookingPayload): Promise<Booking> {
+    await delay(300);
+    const slot = MOCK_SLOTS.find((s) => s.id === payload.slot_id);
+    if (!slot) throw new Error("Créneau introuvable");
+    if (!slot.available || slot.remaining <= 0) {
+      throw new Error("Ce créneau est complet — aucune place disponible");
+    }
+    // Vérifiation contact minimal : nom + (téléphone OU email)
+    const { name, phone, email } = payload.contact;
+    if (!name.trim()) throw new Error("Le nom du visiteur est requis");
+    if (!phone?.trim() && !email?.trim()) {
+      throw new Error("Un numéro de téléphone ou une adresse e-mail est requis");
+    }
+    // Consomme une place (simulation tâche 2 : pending bloque la place)
+    slot.remaining -= 1;
+    if (slot.remaining <= 0) slot.available = false;
+
+    const booking: Booking = {
+      id: `booking-${Date.now()}`,
+      slot_id: payload.slot_id,
+      service_id: payload.service_id,
+      service_name: MOCK_SERVICES.find((s) => s.id === payload.service_id)?.name,
+      branch_id: MOCK_BRANCH_ID,
+      status: "pending",
+      origin: "staff_created",
+      contact: payload.contact,
+      created_at: new Date().toISOString(),
+      slot_start: slot.start,
+      slot_end: slot.end,
+    };
+    mockBookings.push(booking);
+    return booking;
   },
 };
 
@@ -548,6 +703,8 @@ class ApiClient {
   private refreshHandler: RefreshHandler | null = null;
   private unauthorizedHandler: UnauthorizedHandler | null = null;
   private refreshPromise: Promise<string | null> | null = null;
+  /** Clé d'idempotence pour l'appel en cours (Lot B tâche 6). */
+  private idempotencyKey: string | null = null;
 
   setToken(token: string): void {
     this.token = token;
@@ -555,6 +712,18 @@ class ApiClient {
 
   clearToken(): void {
     this.token = null;
+  }
+
+  /**
+   * Positionne une clé d'idempotence pour le PROCHAIN appel uniquement.
+   * À appeler juste avant l'appel, puis `clearIdempotencyKey` après.
+   */
+  setIdempotencyKey(key: string): void {
+    this.idempotencyKey = key;
+  }
+
+  clearIdempotencyKey(): void {
+    this.idempotencyKey = null;
   }
 
   setRefreshHandler(handler: RefreshHandler | null): void {
@@ -588,12 +757,17 @@ class ApiClient {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
+    // Lot B tâche 6 — Idempotence : le header est injecté si une clé a été
+    // positionnée pour cet appel. Il est consommé une seule fois.
+    const idempotencyKey = this.idempotencyKey;
+
     try {
       return await appFetch(`${API_BASE_URL}${API_PREFIX}${path}`, {
         method,
         headers: {
           "Content-Type": "application/json",
           ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
@@ -812,6 +986,8 @@ interface BackendCounter {
   is_paused?: boolean;
   paused_until?: string | null;
   current_ticket_id: string | null;
+  /** Ressource assignée — optionnelle, nullable. Ajoutée en Lot B tâche 1. */
+  resource_id?: string | null;
 }
 
 /**
@@ -918,6 +1094,24 @@ interface BackendDisplay {
     waiting: number;
     estimated_wait_minutes: number | null;
     last_called_number: string | null;
+    /**
+     * Capacité du créneau (Lot B tâche 2) — optionnel, absent sur anciens backends.
+     * pending_count : réservations en attente bloquant temporairement une place.
+     * confirmed_count : places définitivement consommées.
+     * available : false = créneau plein (pending + confirmed >= capacity).
+     */
+    slot_capacity?: {
+      capacity: number | null;
+      pending_count: number;
+      confirmed_count: number;
+      available: boolean;
+    } | null;
+    /**
+     * Créneau ouvert/fermé et raison (Lot B tâche 3 — récurrences renforcées).
+     * Absent = ouvert (rétrocompatibilité avec anciens backends).
+     */
+    is_open?: boolean;
+    closure_reason?: string | null;
   }>;
   generated_at: string;
 }
@@ -979,6 +1173,8 @@ function mapCounter(dto: BackendCounter): Counter {
     branch_id: dto.agency_id,
     is_active: dto.is_active,
     current_ticket_id: dto.current_ticket_id ?? null,
+    // Ressource assignable (Lot B tâche 1) : recopie sans inventer de valeur.
+    resource_id: dto.resource_id ?? null,
   };
 }
 
@@ -1712,6 +1908,12 @@ export const apiService = {
       last_called_number: service.last_called_number ?? undefined,
       estimated_wait_minutes: service.estimated_wait_minutes ?? undefined,
       tickets: [],
+      // Capacité pending (Lot B tâche 2) : recopie sans inventer de valeur.
+      slot_capacity: service.slot_capacity ?? null,
+      // Récurrences renforcées (Lot B tâche 3) : recopie sans inventer.
+      // Absent = ouvert par défaut (rétrocompat anciens backends).
+      is_open: service.is_open ?? true,
+      closure_reason: (service.closure_reason ?? null) as Queue["closure_reason"],
     }));
   },
 
@@ -1779,6 +1981,77 @@ export const apiService = {
       501,
       "NOT_SUPPORTED"
     );
+  },
+
+  // ---- Réservations staff (Lot B tâche 5) ----
+
+  /**
+   * Liste les créneaux disponibles d'un service pour la date du jour.
+   * Utilisé par StaffBookingModal pour que l'agent choisisse un créneau.
+   */
+  async getSlots(serviceId: string, branchId: string): Promise<SlotItem[]> {
+    if (apiImpl) {
+      const slots = await (apiImpl as typeof mockApi).getSlots(serviceId);
+      return slots.map((s) => ({
+        id: s.id,
+        service_id: s.service_id,
+        start: s.start,
+        end: s.end,
+        remaining: s.remaining,
+        available: s.available,
+      }));
+    }
+    const context = requireApiContext();
+    const branch = branchId || context.branchId;
+    const today = new Date().toISOString().slice(0, 10);
+    const data = await httpClient.get<BackendSlot[]>(
+      `/organizations/${context.orgId}/branches/${branch}/slots` +
+        `?service_id=${encodeURIComponent(serviceId)}&date=${today}`
+    );
+    return (data ?? []).map((s) => {
+      const remaining = Math.max(0, (s.capacity ?? 0) - (s.booked_count ?? 0));
+      return {
+        id: s.id,
+        service_id: s.service_id,
+        // Heure locale de l'agence, sans fuseau : affichée telle quelle.
+        start: `${s.date}T${s.start_time}:00`,
+        end: `${s.date}T${s.end_time}:00`,
+        remaining,
+        available:
+          s.is_active !== false && s.status === "available" && remaining > 0,
+      };
+    });
+  },
+
+  /**
+   * Crée une réservation `staff_created` pour un visiteur sans compte TONDE.
+   * L'identité de contact (nom + téléphone/email) est obligatoire.
+   * Les règles de capacité (tâche 2) s'appliquent côté backend.
+   * Une clé d'idempotence est générée et envoyée : une double soumission
+   * avec la même clé ne crée qu'une seule réservation (Lot B tâche 6).
+   */
+  async createStaffBooking(
+    payload: StaffBookingPayload
+  ): Promise<Pick<Booking, "id" | "status">> {
+    if (apiImpl) return (apiImpl as typeof mockApi).createStaffBooking(payload);
+    const context = requireApiContext();
+    // Clé unique par tentative de création — pas de risque de doublon.
+    httpClient.setIdempotencyKey(nanoid());
+    try {
+      const data = await httpClient.post<{ id: string; status: BookingStatus }>(
+        `/organizations/${context.orgId}/branches/${context.branchId}/bookings/slots/` +
+          `${payload.slot_id}/bookings?service_id=${encodeURIComponent(payload.service_id)}`,
+        {
+          customer_name: payload.contact.name,
+          customer_phone: payload.contact.phone ?? null,
+          customer_email: payload.contact.email ?? null,
+          notes: null,
+        }
+      );
+      return { id: data.id, status: data.status };
+    } finally {
+      httpClient.clearIdempotencyKey();
+    }
   },
 };
 
